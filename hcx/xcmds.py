@@ -2450,10 +2450,387 @@ def h_pop_up_menu(it, a, names=("HPopUpMenu", "FullHPop")):
     return "%s,,%d" % (items[line - 1]["text"] if 0 < line <= len(items) else "", line)
 
 
+def _list_select_gibson(it, a, nparams):
+    """The Gibson Library's ListSelect(DLOG id, "h,v", prompt, list) and the
+    EB Toolkit's ListSelect(DLOG id, prompt, list): the stack's dialog,
+    item 3 showing the prompt and item 4 the lines of the list (several can
+    be chosen); item 1 answers the chosen lines, one per line, item 2
+    nothing. Another number of parameters answers nothing."""
+    from . import macdialog
+    a = [str(x) for x in a]
+    if len(a) != nparams:
+        return ""
+    did = _fhp_num(a[0].encode("mac_roman", "replace"))
+    spec = macdialog.load(it, str(_word(did)))
+    if spec is None or not any(i["n"] == 4 for i in spec["items"]):
+        return "Error -- Could not make dialog."
+    prompt, text = a[-2], a[-1].replace("\n", "\r")
+    lines = []
+    pos = 0
+    while pos < len(text) and text[pos] != "\0":
+        end = pos
+        while end < len(text) and text[end] not in "\r\0":
+            end += 1
+        lines.append(text[pos:end])
+        pos = end + 1 if end < len(text) and text[end] == "\r" else end
+    for item in spec["items"]:
+        if item["n"] == 3:
+            item["text"] = prompt
+        elif item["n"] == 4:
+            item.update(kind="list", lines=lines, multiple=True, selected=[], enabled=True)
+    spec["default"] = 1
+    n, values = it.host.ditl_dialog(spec)
+    if n != 1:
+        return ""
+    return "\n".join(lines[r - 1] for r in sorted(values.get(4, [])) if 1 <= r <= len(lines))
+
+
+def _ls_text(raw):
+    return raw.decode("mac_roman", "replace").replace("\r", "\n")
+
+
+def _ls_mac(s):
+    return str(s).replace("\n", "\r").encode("mac_roman", "replace")
+
+
+def _ls_sorted(texts):
+    """Rinaldi's quicksort (Wirth's, middle pivot) of the row numbers by
+    IUMagString, so equal lines come out as his does."""
+    order = list(range(len(texts)))
+
+    def cmp(a, b):
+        ka, kb = _intl_key(_ls_text(a)), _intl_key(_ls_text(b))
+        if ka[0] != kb[0]:
+            return -1 if ka[0] < kb[0] else 1
+        return 0 if a == b else (-1 if a < b else 1)
+
+    def qs(lo, hi):
+        i, j = lo, hi
+        x = texts[order[(lo + hi) // 2]]
+        while True:
+            while cmp(texts[order[i]], x) == -1:
+                i += 1
+            while cmp(texts[order[j]], x) == 1:
+                j -= 1
+            if i <= j:
+                order[i], order[j] = order[j], order[i]
+                i += 1
+                j -= 1
+            if i > j:
+                break
+        if lo < j:
+            qs(lo, j)
+        if i < hi:
+            qs(i, hi)
+
+    if len(order) > 1:
+        qs(0, len(order) - 1)
+    return order
+
+
+class _RinaldiListSelect:
+    """Frédéric Rinaldi's ListSelect(<[*]mode[#]>, list [, "s=#[,#]"] [,
+    "NoDoubleClick"] [, prompt] [, OK] [, Cancel] [, loc|rect] [, sep] [,
+    DLOG id] [, font[,size]]), versions 4.1 to 5.2. The parameters after the
+    list are told apart by what they look like. The list's items are split
+    at returns, else commas (else spaces, from 4.6 on); "*" sorts them,
+    "#" answers their numbers. Sets the global ListSelectExit to the name
+    of the button that closed the dialog ("Error", "Infos" for the help)."""
+
+    def __init__(self, it, a, code):
+        self.it = it
+        self.a = [_ls_mac(x) for x in a]
+        k = code.find(b"ListSelect 5.2")
+        if k >= 0:
+            self.ver = 52
+        else:
+            k = code.find(b"Version ")
+            self.ver = (code[k + 8] - 0x30) * 10 + code[k + 10] - 0x30 if k >= 0 else 51
+        k = code.find(b"Version " if self.ver < 52 else b"68K_ListSelect")
+        self.about = code[k:k + code[k - 1]] if k > 0 else b""
+
+    def done(self, exit_name, result):
+        self.it.globals["listselectexit"] = _ls_text(exit_name)
+        return result
+
+    def error(self, msg):
+        return self.done(b"Error", "Error : " + msg)
+
+    def help(self, what):
+        if what == b"!":
+            return self.done(b"Infos", _ls_text(self.about))
+        if what == b"=":
+            return self.done(b"Infos", "<item 1>[…,<item N>] OR <item 1>[…¶<item N>]")
+        o, c = ("«", "»") if self.ver >= 50 else ("<", ">")
+        parts = ['"s=#[,#]"', '"NoDoubleClick"', "prompt", "OK", "Cancel", "loc|Rect", "sep", "DLOG ID"]
+        return self.done(b"Infos", "%sListSelect <[*]mode[#]>,<list>%s[%sfont[,size]%s])" % (
+            "PPC_" if self.ver >= 52 else "", "".join("[,%s%s%s]" % (o, p, c) for p in parts), o, c))
+
+    def run(self):
+        a = self.a
+        if len(a) == 1 and a[0] in (b"!", b"?", b"="):
+            return self.help(a[0])
+        if len(a) < 2:
+            return self.error("Missing Parameter(s)")
+        mode = a[0][:255]
+        self.sorted = mode[:1] == b"*"
+        if self.sorted:
+            mode = mode[1:]
+        self.numbers = mode[-1:] == b"#"
+        if self.numbers:
+            mode = mode[:-1]
+        if mode[:1] not in [bytes([c]) for c in b"0123CDNOcdno"] or not mode:
+            return self.error("Bad Mode Parameter")
+        self.mode = {b"0": 0, b"N": 0, b"n": 0, b"1": 1, b"O": 1, b"o": 1, b"2": 2, b"C": 2,
+                     b"c": 2}.get(mode[:1], 3)
+        prompt = ok = cancel = b"@"
+        sep = 0
+        loc = rect = rect_text = None
+        dlog = None
+        font, size = None, 12
+        self.sel = b"1" if self.ver < 51 else None
+        self.sel_given = False
+        for raw in a[2:]:
+            s = raw[:255]
+            buf = raw + b"\0"
+            first, pos = _fhp_read(buf, 0, 0x2C)
+            fid = _get_fnum(first)
+            if s and font is None and fid:
+                font = first
+                second, _ = _fhp_read(buf, pos, 0x2C)
+                if second:
+                    if not (_fhp_is_int(second) and _fhp_num(second) >= 0):
+                        return self.error("Bad Font size")
+                    size = _fhp_num(second)
+                continue
+            if s[:2].lower() == b"s=":
+                self.sel = raw[2:] if self.ver >= 51 else s[2:]
+                self.sel_given = True
+                continue
+            if _fhp_is_int(s) and dlog is None and \
+                    _resource_data(self.it, "DLOG", _word(_fhp_num(s))) is not None:
+                dlog = _word(_fhp_num(s))
+                continue
+            if len(s) == 1 and sep == 0:
+                sep = s[0]
+                continue
+            if self.ver < 46:
+                if s[:1].isdigit() and b"," in raw and rect_text is None:
+                    rect_text = s
+                    continue
+            elif loc is None:
+                nums = []
+                p = s + b"\0"
+                q = 0
+                while len(nums) < 4:
+                    tok, q = _fhp_read(p, q, 0x2C)
+                    if not _fhp_is_int(tok):
+                        break
+                    nums.append(_fhp_num(tok))
+                if len(nums) >= 2:
+                    loc = nums[:2]
+                    rect = nums if len(nums) == 4 else None
+                    continue
+            if s.lower() == b"nodoubleclick":
+                continue
+            if prompt == b"@":
+                prompt = s
+            elif ok == b"@":
+                ok = s[:31]
+            elif cancel == b"@":
+                cancel = s[:31]
+        if rect_text is not None:
+            nums = []
+            p = rect_text + b"\0"
+            q = 0
+            for n in range(1, 5):
+                tok, q = _fhp_read(p, q, 0x2C)
+                if n == 3 and not tok:
+                    break
+                if not _fhp_is_int(tok):
+                    return self.error("Bad Rectangle Parameter %d" % n)
+                nums.append(_fhp_num(tok))
+                if n >= 3 and not nums[n - 3] < nums[n - 1]:
+                    return self.error("Bad Rectangle Parameter %d" % n)
+            loc = nums[:2]
+            rect = nums if len(nums) == 4 else None
+        # the list: up to its zero byte, without the returns at its end
+        text = a[1].split(b"\0")[0].rstrip(b"\r") if len(a[1].split(b"\0")[0]) > 0 else b""
+        found = b"\r" if b"\r" in text else b"," if b"," in text or self.ver < 46 else \
+            b" " if b" " in text else b"\r"
+        if self.ver < 46:
+            list_sep, out_sep = found[0], sep or found[0]
+        else:
+            list_sep = out_sep = sep or found[0]
+        buf = text + b"\0"
+        rows, pos = [], 0
+        while True:
+            tok, pos = _fhp_read(buf, pos, list_sep)
+            rows.append(tok)
+            if not buf[pos]:
+                break
+        if prompt == b"@":
+            prompt = b""
+        self.rows = rows
+        self.order = _ls_sorted(rows) if self.sorted else list(range(len(rows)))
+        shown = [rows[k] for k in self.order]
+        spec = self.dialog(dlog, prompt, ok, cancel, shown, font, size, rect)
+        if isinstance(spec, str):
+            return spec
+        n, values = self.it.host.ditl_dialog(spec)
+        if n is None:
+            n = 2
+        if n == -9:
+            exit_name = b"tabKey"
+        else:
+            it = next((i for i in self.items if i["n"] == n), None)
+            exit_name = it["title"] if it and it.get("title") is not None else b""
+        result = None
+        if n != 2 and self.mode != 0:
+            chosen = sorted({r for r in values.get(1000, []) if 1 <= r <= len(rows)})
+            out = b""
+            for r in chosen:
+                if not self.numbers:
+                    piece = shown[r - 1]
+                else:
+                    piece = b"%d" % (self.order[r - 1] + 1)
+                out += (piece + bytes([out_sep]))[:255]
+            if out:
+                result = _ls_text(out[:-1])
+        return self.done(exit_name, result)
+
+    def initial(self, n):
+        """The rows the "s=" list (by default "1", none in 5.1 and 5.2)
+        selects to begin with."""
+        if self.mode == 0 or self.sel is None:
+            return []
+        out = []
+        buf = self.sel + b"\0"
+        pos = 0
+        cell = -1 if self.ver >= 51 else 2     # what the stack held (a line not found keeps it)
+        while True:
+            tok, pos = _fhp_read(buf, pos, 0x2C)
+            if _fhp_is_int(tok) and _fhp_num(tok) > 0:
+                k = _fhp_num(tok)
+                if self.sorted and self.ver >= 43 and self.sel_given:
+                    cell = next((r for r, o in enumerate(self.order) if o == k - 1), cell)
+                else:
+                    cell = min(k - 1, n - 1)
+                if 0 <= cell < n:
+                    out.append(cell + 1)
+            if self.mode == 1 or not tok:
+                break
+        return sorted(set(out))
+
+    def dialog(self, dlog, prompt, ok, cancel, shown, font, size, rect):
+        """The dialog for host.ditl_dialog: the stack's DLOG (item 1 the
+        OK button, 2 Cancel, 3 the prompt's "^0", 4 the user item where the
+        list goes) or one made to fit the list and the prompt. self.items
+        keeps each item's title, the name ListSelectExit gets."""
+        from . import macdialog
+        lines = [_ls_text(t.rstrip(b"\r\0")) for t in shown]
+        multiple = self.mode in (2, 3)
+        sel = self.initial(len(shown))
+        fname = _ls_text(font) if font else None
+        if dlog is not None:
+            head = macdialog.parse_dlog(_resource_data(self.it, "DLOG", dlog))
+            ditl = _resource_data(self.it, "DITL", head["items_id"])
+            if ditl is None:
+                return self.error("Couldn't find DLOG Resource")
+            items = macdialog.parse_ditl(ditl)
+            if len(items) < 4:
+                return self.error("Missing DITL Item(s)")
+            for n, want, name in ((1, 4, "button"), (2, 4, "button"), (3, 8, "statText")):
+                if items[n - 1]["type"] & want != want:
+                    return self.error("Item #%d must be a %s" % (n, name))
+            out = []
+            self.items = []
+            for item in items:
+                n, kind = item["n"], item["kind"]
+                title = _ls_mac(item["text"]) if item["type"] & 4 else None
+                if n in (1, 2):
+                    new = ok if n == 1 else cancel
+                    if new == b"":
+                        self.items.append({"n": n, "title": title})
+                        continue
+                    if new != b"@":
+                        title = new
+                        item["text"] = _ls_text(new)
+                self.items.append({"n": n, "title": title})
+                if n == 4 or (n == 3 and not prompt):
+                    continue
+                if kind == "control":
+                    macdialog._control(self.it, item)
+                if kind in ("static", "edit"):
+                    item["text"] = _ls_text(_ls_param_text(_ls_mac(item["text"]), prompt))
+                if kind in ("icon", "pict"):
+                    continue
+                out.append(item)
+            l, t, r, b = items[3]["rect"]
+            out.append({"n": 1000, "kind": "list", "lines": lines, "multiple": multiple, "selected": sel,
+                        "enabled": True, "rect": (l, t, r - 15, b)})
+            left, top, right, bottom = head["rect"]
+            return {"title": head["title"], "proc": head["proc"], "width": max(40, right - left),
+                    "height": max(30, bottom - top), "items": out, "default": 1, "cancel": 2,
+                    "font": fname, "size": size}
+        # a dialog of its own, about as Rinaldi lays it out
+        lh = size + 4
+        width = max([int(len(x) * size * 0.6) for x in lines] + [0]) + 8 + 15 + 25
+        width = min(max(width, 175 if prompt or ok or cancel else 90), 460)
+        if rect and rect[2] - rect[0] > width:
+            width = rect[2] - rect[0]
+        per_line = max(1, (width - 10) // max(1, int(size * 0.6)))
+        plines = sum(max(1, -(-len(x) // per_line)) for x in _ls_text(prompt).split("\n")) if prompt else 0
+        ph = plines * lh + 5 if prompt else 0
+        bh = 30 if ok or cancel else 0
+        visible = min(max(len(lines), 1), 12)
+        height = ph + visible * lh + bh + 20
+        if rect and rect[3] - rect[1] > height:
+            visible = max(1, (rect[3] - rect[1] - ph - bh - 20) // lh)
+            height = rect[3] - rect[1]
+        out, self.items = [], [{"n": 1, "title": ok if ok not in (b"", b"@") else b"OK"},
+                               {"n": 2, "title": cancel if cancel not in (b"", b"@") else b"Cancel"},
+                               {"n": 3, "title": None}]
+        top = 5
+        if prompt:
+            out.append({"n": 3, "kind": "static", "text": _ls_text(prompt), "enabled": False,
+                        "rect": (5, 5, width - 5, 5 + ph)})
+            top += ph + 5
+        out.append({"n": 1000, "kind": "list", "lines": lines, "multiple": multiple, "selected": sel,
+                    "enabled": True, "rect": (5, top, width - 5, top + visible * lh)})
+        names = [n for n, t in ((1, ok), (2, cancel)) if t]
+        bx = width - 85
+        for n, t in ((1, ok), (2, cancel)):
+            if not t:
+                continue
+            if len(names) == 1:
+                r = ((width - 80) // 2, height - 25, (width + 80) // 2, height - 5)
+            else:
+                r = (bx, height - 25, bx + 80, height - 5)
+                bx -= 85
+            out.append({"n": n, "kind": "button", "text": _ls_text(self.items[n - 1]["title"]),
+                        "enabled": True, "rect": r})
+        return {"title": "", "proc": 1, "width": width, "height": height, "items": out, "default": 1,
+                "cancel": 2, "font": fname, "size": size}
+
+
+def _ls_param_text(text, prompt):
+    """ParamText(prompt, "", "", "") on an item's text: ^0 to ^3 in one pass."""
+    import re
+    return re.sub(rb"\^([0-3])", lambda m: prompt if m.group(1) == b"0" else b"", text)
+
+
 @xfcn("ListSelect", "SelectList")
 def list_select(it, a):
     """ListSelect(width, "h,v", prompt, list) → the chosen lines (several
     can be picked), or empty."""
+    import zlib
+    code = _ext_code(it, "ListSelect") or _ext_code(it, "SelectList")
+    crc = zlib.crc32(code) if code else None
+    if crc in (0x59B782C6, 0x15FE4E50):
+        return _list_select_gibson(it, a, 4 if crc == 0x59B782C6 else 3)
+    if b"RINALDI" in code:
+        return _RinaldiListSelect(it, a, code).run()
     if len(a) >= 4:
         prompt, items = _arg(a, 2), _arg(a, 3)
     elif len(a) == 2:

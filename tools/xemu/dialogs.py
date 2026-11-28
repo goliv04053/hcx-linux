@@ -7,6 +7,7 @@ dialog, its list and its controls.
 Part of HCX for Linux (GPL-3.0 or later). A development tool; HCX itself
 never runs 68k code."""
 
+import re
 import struct
 
 from .mac68k import Unimplemented
@@ -139,9 +140,9 @@ def _hdata(tb, h):
 
 
 def _substitute(tb, text):
-    for i in range(4):
-        text = text.replace(b"^%d" % i, tb.param_text[i])
-    return text
+    """ParamText's ^0 to ^3, in one pass: what goes in is not looked at
+    again."""
+    return re.sub(rb"\^([0-3])", lambda m: tb.param_text[int(m.group(1))], text)
 
 
 def _list_in(tb, rect):
@@ -511,7 +512,7 @@ def _pack0(tb, op):
         return
     if sel == 0x3C:                                         # LGetSelect
         L = lst()
-        cellp, nxt = m.pop32(), m.pop16()
+        cellp, nxt = m.pop32(), m.pop16() >> 8      # a Boolean is the high byte of its word
         cell = (m.s16(cellp), m.s16(cellp + 2))
         if not nxt:
             return tb.ret_bool(cell in L.sel)
@@ -526,7 +527,7 @@ def _pack0(tb, op):
         return tb.ret32(((L.last[0] & 0xFFFF) << 16) | (L.last[1] & 0xFFFF))
     if sel == 0x48:                                         # LNextCell
         L = lst()
-        cellp, vnext, hnext = m.pop32(), m.pop16(), m.pop16()
+        cellp, vnext, hnext = m.pop32(), m.pop16() >> 8, m.pop16() >> 8
         r, c = m.s16(cellp), m.s16(cellp + 2)
         if hnext and c + 1 < L.cols:
             c += 1
@@ -564,7 +565,7 @@ def _pack0(tb, op):
         return tb.ret_bool(False)
     if sel == 0x5C:                                         # LSetSelect
         L = lst()
-        cell, on = _cell(m.pop32()), m.pop16()
+        cell, on = _cell(m.pop32()), m.pop16() >> 8
         if L.ok(cell):
             (L.sel.add if on else L.sel.discard)(cell)
             L.sync(tb)
@@ -750,7 +751,7 @@ def install(tb_trap, os_trap, tb_table, os_table):
     def _new_control_trap(tb, op):
         m = tb.m
         refcon, proc, hi, lo, value = m.pop32(), m.pops16(), m.pops16(), m.pops16(), m.pops16()
-        visible, title, rect, w = m.pop16(), m.pop32(), m.pop32(), m.pop32()
+        visible, title, rect, w = m.pop16() >> 8, m.pop32(), m.pop32(), m.pop32()
         tb.ret32(_new_control(tb, w, _rect(m, rect), m.pstr(title), visible, value, lo, hi, proc, refcon))
 
     @trap(0xA9BE)

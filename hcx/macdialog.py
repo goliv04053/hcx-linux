@@ -53,7 +53,7 @@ def parse_ditl(data):
         o += 14 + ln + (ln & 1)
         kind = _KINDS.get(t & 0x7F, "user")
         item = {"n": i + 1, "kind": kind, "rect": (left, top, right, bottom),
-                "enabled": not (t & 0x80), "text": "", "res_id": None}
+                "enabled": not (t & 0x80), "text": "", "res_id": None, "type": t & 0x7F}
         if kind in ("button", "check", "radio", "static", "edit"):
             item["text"] = raw.decode("mac_roman", "replace").replace("\r", "\n")
         elif kind in ("icon", "pict", "control") and len(raw) >= 2:
@@ -139,9 +139,14 @@ def _control(it, item):
 
 
 def substitute(text, params):
-    for k in range(4):
-        text = text.replace("^%d" % k, str(params[k]) if k < len(params) and params[k] is not None else "")
-    return text
+    """ParamText: ^0 to ^3 replaced in one pass (what goes in is not
+    looked at again)."""
+    import re
+
+    def one(m):
+        k = int(m.group(1))
+        return str(params[k]) if k < len(params) and params[k] is not None else ""
+    return re.sub(r"\^([0-3])", one, text)
 
 
 def load(it, key, params=(), alert=False):
