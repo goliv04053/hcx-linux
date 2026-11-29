@@ -325,13 +325,14 @@ def _str_to_ext(r):
 
 @_cb(LONG_TO_STR)
 def _long_to_str(r):
-    v = r.arg(0)
-    r.put_pas(r.arg(1), str(v - (1 << 32) if v & 0x80000000 else v))
+    """LongToStr takes an unsigned long, NumToStr a signed one (the
+    Script Language Guide, appendix A, and Gary Bond's XCMD's for HyperCard)."""
+    r.put_pas(r.arg(1), str(r.arg(0)))
 
 
 @_cb(NUM_TO_STR)
 def _num_to_str(r):
-    r.put_pas(r.arg(1), str(r.arg(0)))
+    r.put_pas(r.arg(1), str(r.s32(0)))
 
 
 @_cb(NUM_TO_HEX)
@@ -419,8 +420,12 @@ def _set_field_by_id(r):
 
 @_cb(STRING_EQUAL)
 def _string_equal(r):
-    a = r.m.pstr(r.arg(0)).lower()
-    b = r.m.pstr(r.arg(1)).lower()
+    """Case-insensitive (Mac Roman letters too) but diacritical-sensitive,
+    as the Script Language Guide says. Bond's book (1988) says it ignores
+    accents as well; the 2.x guide wins."""
+    from .toolbox import _fold
+    a = _fold(r.m.pstr(r.arg(0)), False, True)
+    b = _fold(r.m.pstr(r.arg(1)), False, True)
     r.out(0, 1 if a == b else 0)
 
 
@@ -600,6 +605,83 @@ def _set_field_te(r):
         rec = ((nruns + 1).to_bytes(2, "big") + m.rbytes(sp + 20, 4 * (nruns + 1)) +
                nstyles.to_bytes(2, "big") + m.rbytes(heap.deref(m.r32(sp + 4)), 18 * nstyles))
         xcmds._apply_style_record(r.it, ref, rec)
+
+
+def _local_to_mac(r, path):
+    """The Mac path of a file the File Manager emulation sees."""
+    from .filemgr import _fm
+    fm = _fm(r.tb)
+    rel = os.path.relpath(os.path.realpath(path), fm.root)
+    return ":".join(rel.split(os.sep))
+
+
+@_cb(GET_FILE_PATH)
+def _get_file_path(r):
+    """GetFilePath(fileName, numTypes, typeList, askUser, VAR fileType,
+    VAR fullName): the file as given (a full path, or one in the stack's
+    folder); when it isn't there and askUser, a file dialog. Result 1 (the
+    function's FALSE) when there is no such file or the dialog is cancelled."""
+    from .filemgr import _fm
+    from hcx.hthost import mac_to_local
+    m = r.m
+    raw = m.pstr(r.arg(0))
+    ntypes = r.s32(1)
+    types = [m.rbytes(r.arg(2) + 4 * i, 4) for i in range(max(0, min(ntypes, 4)))]
+    ask = bool(r.arg(3) & 0xFF0000FF)
+    fm = _fm(r.tb)
+    path = None
+    if raw:
+        err, p, _v = fm.resolve(0, 0, raw)
+        if err == 0 and os.path.isfile(p):
+            path = p
+    if path is None and ask:
+        name = from_mac(raw).split(":")[-1]
+        pats = [t.decode("mac_roman") for t in types] or None
+        got = r.it.host.choose_file("file", "Where is “%s”?" % name if name else "", "", pats)
+        if got:
+            p = mac_to_local(str(got))
+            if os.path.isfile(p):
+                path = p
+    if path is None:
+        m.w16(r.blk + 78, 1)
+        return
+    ftype, _creator = fm.get_finfo(path)
+    m.wbytes(r.arg(4), ftype)
+    r.put_pas(r.arg(5), _local_to_mac(r, path))
+
+
+NEW_X_WINDOW = 100
+CLOSE_X_WINDOW = 101
+XW_ALLOW_REENTRANCY = 109
+
+
+@_cb(NEW_X_WINDOW)
+def _new_x_window(r):
+    """NewXWindow(boundsRect, title, visible, procID, colorWind, floating):
+    the window is recorded with the host (compare.py lists it with the
+    dialogs) and a blank window record stands for it."""
+    m = r.m
+    rp = r.arg(5)
+    top, left, bottom, right = (m.s16(rp + 2 * i) for i in range(4))
+    title = r.pas(r.arg(6))
+    rec = {"title": title, "visible": bool(r.arg(1) & 0xFF0000FF), "procid": r.s32(4),
+           "color": bool(r.arg(0) & 0xFF0000FF), "floating": bool(r.arg(7) & 0xFF0000FF),
+           "rect": (left, top, right, bottom)}
+    from .toolbox import _new_window_record
+    w = _new_window_record(r.tb, 0, (top, left, bottom, right), False, 0, 8)
+    note = getattr(r.it.host, "x_window", None)
+    if note is not None:
+        entry = note(rec)
+        if entry is not None:
+            if not hasattr(r.tb, "xwindows"):
+                r.tb.xwindows = {}
+            r.tb.xwindows[w] = entry
+    r.out(0, w)
+
+
+@_cb(CLOSE_X_WINDOW, XW_ALLOW_REENTRANCY)
+def _x_window_nothing(r):
+    pass
 
 
 @_cb(SHOW_HC_ALERT)

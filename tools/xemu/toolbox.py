@@ -918,6 +918,12 @@ def _get_resource(tb, op):
     tb.ret32(tb.get_resource(rtype, rid=rid))
 
 
+@tb_trap(0xA9BC)
+def _get_picture(tb, op):
+    rid = tb.m.pops16()
+    tb.ret32(tb.get_resource("PICT", rid=rid))
+
+
 @tb_trap(0xA81F)
 def _get1_resource(tb, op):
     m = tb.m
@@ -1507,6 +1513,94 @@ def _set_port(tb, op):
         tb.m.w32(tb.m.r32(tb.m.a(5)), port)
 
 
+# -- offscreen graphics worlds (QDExtensions) ---------------------------------------------------------
+
+def _new_gworld(tb, depth, rect):
+    """A CGrafPort with its own PixMap; nothing is ever drawn in it."""
+    m = tb.m
+    top, left, bottom, right = rect
+    pm = tb.heap.new_handle(50, clear=True)
+    p = tb.heap.deref(pm)
+    rb = (((right - left) * max(depth, 1) + 31) // 32) * 4
+    m.w16(p + 4, 0x8000 | (rb & 0x3FFF))
+    for i, v in enumerate(rect):
+        m.w16(p + 6 + 2 * i, v)
+    m.w16(p + 32, depth or 8)
+    gw = tb.heap.new_ptr(108, clear=True)
+    m.w32(gw + 2, pm)
+    m.w16(gw + 6, 0xC000)                   # portVersion: a color port
+    for i, v in enumerate(rect):
+        m.w16(gw + 16 + 2 * i, v)
+    return gw
+
+
+@tb_trap(0xAB1D)
+def _qd_extensions(tb, op):
+    """NewGWorld, LockPixels, UnlockPixels, UpdateGWorld, DisposeGWorld,
+    GetGWorld, SetGWorld, GetGWorldPixMap, GetPixelsState, SetPixelsState."""
+    m = tb.m
+    sel = m.d(0) & 0xFFFF
+    if sel == 0x00:                         # NewGWorld(VAR gw, depth, rect, cTable, gDevice, flags): QDErr
+        m.pop32()
+        m.pop32()
+        m.pop32()
+        rp = m.pop32()
+        depth = m.pops16()
+        out = m.pop32()
+        rect = tuple(m.s16(rp + 2 * i) for i in range(4))
+        m.w32(out, _new_gworld(tb, depth, rect))
+        tb.ret16(0)
+    elif sel == 0x01:                       # LockPixels(pm): Boolean
+        m.pop32()
+        tb.ret_bool(True)
+    elif sel in (0x02, 0x04):               # UnlockPixels(pm), DisposeGWorld(gw)
+        m.pop32()
+    elif sel == 0x03:                       # UpdateGWorld(VAR gw, depth, rect, cTable, gDevice, flags): flags
+        for _ in range(4):
+            m.pop32()
+        m.pop16()
+        m.pop32()
+        tb.ret32(0)
+    elif sel == 0x05:                       # GetGWorld(VAR port, VAR gdh)
+        gdp = m.pop32()
+        pp = m.pop32()
+        m.w32(pp, _port(tb))
+        m.w32(gdp, tb.gdevice)
+    elif sel == 0x06:                       # SetGWorld(port, gdh)
+        m.pop32()
+        port = m.pop32()
+        if port:
+            m.w32(m.r32(m.a(5)), port)
+    elif sel == 0x0D:                       # GetPixelsState(pm): GWorldFlags
+        m.pop32()
+        tb.ret32(0)
+    elif sel == 0x0E:                       # SetPixelsState(pm, state)
+        m.pop32()
+        m.pop32()
+    elif sel in (0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C):
+        # CTabChanged, PixPatChanged, PortChanged, GDeviceChanged, AllowPurgePixels, NoPurgePixels
+        m.pop32()
+    elif sel == 0x0F:                       # GetPixBaseAddr(pm): Ptr
+        m.pop32()
+        tb.ret32(0x00E80000)
+    elif sel == 0x12:                       # GetGWorldDevice(gw): GDHandle
+        m.pop32()
+        tb.ret32(tb.gdevice)
+    elif sel == 0x13:                       # QDDone(port): Boolean
+        m.pop32()
+        tb.ret_bool(True)
+    elif sel == 0x14:                       # OffscreenVersion: long
+        tb.ret32(0x130)
+    elif sel == 0x16:                       # PixMap32Bit(pm): Boolean
+        m.pop32()
+        tb.ret_bool(False)
+    elif sel == 0x17:                       # GetGWorldPixMap(gw): PixMapHandle
+        gw = m.pop32()
+        tb.ret32(m.r32(gw + 2))
+    else:
+        raise Unimplemented("QDExtensions selector %02X" % sel)
+
+
 @tb_trap(0xA900)
 def _get_fnum(tb, op):
     MAC_FONT_IDS = _font_ids()
@@ -1546,6 +1640,8 @@ _NOOPS = {
     0xA9B4: 0, 0xA9F1: 4, 0xA9F0: 0,                                     # SystemTask UnloadSeg
     0xA903: 2, 0xA8FE: 0,                                                # SetFontLock InitFonts
     0xA862: 4, 0xA863: 4,                                                # ForeColor BackColor
+    0xAA31: 4, 0xA8F6: 8, 0xA8F5: 4, 0xA8EC: 22, 0xA87B: 4,             # SetGDevice DrawPicture KillPicture CopyBits ClipRect
+    0xAA14: 4, 0xAA15: 4,                                                # RGBForeColor RGBBackColor
 }
 
 
@@ -1567,6 +1663,59 @@ for _t, _n in {0xA914: 4, 0xA92D: 4, 0xA915: 4, 0xA916: 4, 0xA91F: 4, 0xA920: 4,
     # BeginUpdate EndUpdate InvalRect ValidRect DrawControls DrawDialog CloseDialog
     # DisposeDialog SetDItem SetIText TextBox DrawGrowIcon InvalRgn MoveWindow
     _TB[_t & 0x3FF] = _noop_factory(_n)
+
+
+@tb_trap(0xA86F, 0xAA00)
+def _open_port(tb, op):
+    """OpenPort and OpenCPort: a fresh port, made the current one."""
+    p = tb.m.pop32()
+    tb.m._init_port(p)
+    tb.m.w32(tb.m.r32(tb.m.a(5)), p)
+
+
+@tb_trap(0xA8D0)
+def _unpack_bits(tb, op):
+    """UnpackBits(VAR srcPtr, VAR dstPtr, dstBytes): PackBits runs, both
+    pointers moved past what was read and written."""
+    m = tb.m
+    n = m.pop16()
+    dpp = m.pop32()
+    spp = m.pop32()
+    src, dst = m.r32(spp), m.r32(dpp)
+    out = 0
+    while out < n:
+        c = m.r8(src)
+        src += 1
+        if c < 128:
+            k = min(c + 1, n - out)
+            m.wbytes(dst + out, m.rbytes(src, k))
+            src += c + 1
+            out += k
+        elif c > 128:
+            k = min(257 - c, n - out)
+            m.wbytes(dst + out, bytes([m.r8(src)]) * k)
+            src += 1
+            out += k
+    m.w32(spp, src)
+    m.w32(dpp, dst + out)
+
+
+def xwindow_visible(tb, w, visible):
+    """An external window's visibility goes to what compare.py lists for it."""
+    entry = getattr(tb, "xwindows", {}).get(w)
+    if entry is not None:
+        entry[2] = bool(visible)
+
+
+@tb_trap(0xA8E2)
+def _empty_rgn(tb, op):
+    rh = tb.m.pop32()
+    if not tb.heap.is_handle(rh):
+        tb.ret_bool(True)
+        return
+    p = tb.heap.deref(rh)
+    t, l, b, r = (tb.m.s16(p + 2 + 2 * i) for i in range(4))
+    tb.ret_bool(b <= t or r <= l)
 
 
 @tb_trap(0xAA2A, 0xAA29, 0xAA32)

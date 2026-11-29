@@ -880,6 +880,7 @@ def install(tb_trap, os_trap, tb_table, os_table):
     @trap(0xA915)
     def _show_window(tb, op):
         w = tb.m.pop32()
+        _tbx.xwindow_visible(tb, w, True)
         if w and not tb.m.r8(w + 110):
             tb.m.w8(w + 110, 1)
             _state(tb).events.append((6, w, 0, 0, 0))
@@ -887,6 +888,7 @@ def install(tb_trap, os_trap, tb_table, os_table):
     @trap(0xA916)
     def _hide_window(tb, op):
         w = tb.m.pop32()
+        _tbx.xwindow_visible(tb, w, False)
         if w:
             tb.m.w8(w + 110, 0)
 

@@ -124,6 +124,19 @@ class Host(HostMixin):
             return tuple(r) if r else None
         return None
 
+    def x_window(self, rec):
+        """An external window the original made (NewXWindow)."""
+        entry = ["window", rec["title"], rec["visible"], rec["procid"],
+                 rec["floating"], list(rec["rect"])]
+        self.dialogs.append(entry)
+        return entry
+
+    def window_create(self, name, kind, props):
+        HostMixin.window_create(self, name, kind, props)
+        w = self.windows[str(name).strip().lower()]
+        self.dialogs.append(["window", str(name), bool(w["visible"]), w.get("procid"),
+                             w.get("floating"), list(w["rect"])])
+
     def wait(self, secs):
         pass
 
@@ -171,10 +184,15 @@ def native(it, name, kind, params):
     if f is None:
         return {"error": "no native version"}
     it.result = ""
+    saved = it.frame
+    if saved is None:       # a handler of its own, as xcmdrun.emulate gives the original
+        it.frame = ht.Frame(None, [], name)
     try:
         v = f(it, list(params))
     except ht.HTError as e:
         return {"error": "script error: %s" % e}
+    finally:
+        it.frame = saved
     return {"result": v if kind == "XFCN" else (it.result or None)}
 
 
@@ -206,8 +224,8 @@ from hcx.resources import build_resource_fork as resource_fork  # noqa: E402
 
 
 def sandbox(files):
-    """Fresh sandbox contents. Returns a snapshot function. A file is text,
-    or a dict with text, type, creator, mtime and rsrc ([type, id, name,
+    """Fresh sandbox contents. Returns a snapshot function. A file is text
+    ("hex:..." for bytes), or a dict with text, type, creator, mtime and rsrc ([type, id, name,
     text] items for a resource fork next to it, as "name.rsrc")."""
     from hcx.hthost import files_root, mac_to_local
     root = files_root()
@@ -226,7 +244,7 @@ def sandbox(files):
         else:
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "wb") as fh:
-                fh.write(text.encode("mac_roman", "replace"))
+                fh.write(bytes.fromhex(text[4:]) if text.startswith("hex:") else text.encode("mac_roman", "replace"))
         if rsrc is not None:
             with open(p + ".rsrc", "wb") as fh:
                 fh.write(resource_fork([(t, rid, n, bytes.fromhex(d[4:]) if isinstance(d, str) and d.startswith("hex:")
@@ -268,6 +286,7 @@ def compare(h, name, kind, code, params, files=None, replies=None, clip="", mous
     h.replies, h.dialogs = list(replies or []), []
     h.set_clipboard(clip)
     h._mouse_down = mouse
+    h.windows.clear()
     emu = xcmdrun.emulate(it, name, kind, params, code)
     emu_files = snap()
     emu_globs = dict(it.globals)
@@ -279,6 +298,7 @@ def compare(h, name, kind, code, params, files=None, replies=None, clip="", mous
     snap = sandbox(files or {})
     h.set_clipboard(clip)
     h._mouse_down = mouse
+    h.windows.clear()
     xcmds._EXT_OVERRIDE[name.lower()] = code
     try:
         nat = native(it, name, kind, params)

@@ -2896,12 +2896,12 @@ def path_info(it, a):
     """GetPathInfo(path) in Voyager's Library: "vRefNum,dirID,name" for the
     folder that holds the last part of the path (which need not exist).
     With no parameter it reads the path from the global xyzTempGlobal, as
-    Voyager's other externals call it. The vRefNum is HyperCard's -1 printed
-    unsigned, like the original."""
+    Voyager's other externals call it. The vRefNum is HyperCard's -1
+    (NumToStr)."""
     where = _path_info_parts(it, str(_arg(a, 0)) if a else str(it.globals.get("xyztempglobal", "")))
     if where is None:
         return "0,0,"
-    return "4294967295,%d,%s" % (_dir_id(where[0]), where[1])
+    return "-1,%d,%s" % (_dir_id(where[0]), where[1])
 
 
 def _path_info_parts(it, path):
@@ -2987,7 +2987,7 @@ def delete_file(it, a):
         else:
             e = _fs_delete(a[0])
             if e:
-                it.result = _DELETEFILE_ERRS.get(e) or "Unknown Error: %d" % (e & 0xFFFFFFFF)
+                it.result = _DELETEFILE_ERRS.get(e) or "Unknown Error: %d" % e
     elif b"Unable to delete file" in code:            # the File/Volume XCMDs
         e = _fs_delete(a[0] if a else "")
         if e:
@@ -2999,14 +2999,14 @@ def delete_file(it, a):
 @xfcn("DeleteFile")
 def delete_file_fn(it, a):
     """The DeleteFile XFCN of Best of HC Externals: deletes the file of a
-    full path; 0, the File Manager's error (unsigned), or 1 when the
-    parameter is missing or not a full path."""
+    full path; 0, the File Manager's error (NumToStr, so -43 for a
+    missing file), or 1 when the parameter is missing or not a full path."""
     a = [str(x) for x in a]
     if len(a) != 1 or ":" not in a[0]:
         return "1"
     if a[0].startswith(":"):
-        return str(-35 & 0xFFFFFFFF)
-    return str(_fs_delete(a[0]) & 0xFFFFFFFF)
+        return "-35"
+    return str(_fs_delete(a[0]))
 
 
 def _fs_delete_in(parent, leaf):
@@ -3581,7 +3581,7 @@ def _copyres_apple(it, a, jay):
     def open_file(p):
         err, path = _mac_resolve(p)
         if err in os_err:
-            return "Error:  %d" % (os_err[err] & 0xFFFFFFFF), None
+            return "Error:  %d" % os_err[err], None
         if err or not os.path.lexists(path) or os.path.isdir(path):
             return "Error: file not found", None
         return "", path
@@ -3594,7 +3594,7 @@ def _copyres_apple(it, a, jay):
         return "Error:  source file not found"
     err, dpath = _mac_resolve(dst)
     if err in os_err:
-        return "Error:  %d" % (os_err[err] & 0xFFFFFFFF)
+        return "Error:  %d" % os_err[err]
     if err or os.path.isdir(dpath):
         return "Error: file not found"
     if not os.path.lexists(dpath):
@@ -3693,7 +3693,7 @@ def _copyres_rinaldi(it, a, ver):
         else:
             target[3] = data
         _write_res_fork(dpath, dres)
-        return "%s,%d" % (target[2], target[1] & 0xFFFFFFFF if target[1] < 0 else target[1])
+        return "%s,%d" % (target[2], target[1])
 
     def named(n):
         return next((r for r in dres if r[0] == rtype and r[2].lower() == n.lower()), None)
@@ -4564,22 +4564,222 @@ def text_x_window(it, a):
     it.host.window_create(name, "text", {"visible": visible})
 
 
+# -- Picture (HyperCard 2.x's own XCMD) --------------------------------------------------------
+# What follows matches the original (checked in tools/xemu against its 68000
+# code): the window style gives the WDEF procID and how far the content sits
+# from the frame, and the window is centred on the main screen.
+
+_PICTURE_STYLES = (("plain", 4, (0, 20)), ("document", 0, (0, 20)), ("rect", 2, (0, 0)),
+                   ("zoom", 8, (0, 20)), ("dialog", 1, (7, 7)), ("shadow", 3, (0, 0)),
+                   ("roundrect", 16, (0, 20)), ("windoid", 2050, (0, 20)),
+                   ("windoidzoom", 2058, (0, 20)))
+_PICTURE_ERRORS = {-152: "Not enough memory", -151: "Not enough memory", -108: "Not enough memory",
+                   1: "Bad picture name", 2: "Callback failed",
+                   3: "Can read only PICT files and MacPaint files", 4: "Error when reading file",
+                   5: "Resource not found", 6: "No picture specified; can't display dialog"}
+
+
+class _PictureError(Exception):
+    pass
+
+
+def _hc_strtonum(text):
+    """StrToNum: (value, ok); 0 when the text isn't a number."""
+    text = str(text).strip()
+    if not text or not ht.is_number(text):
+        return 0, False
+    return int(ht.to_num(text)), True
+
+
+def _half(n):
+    return n // 2 if n >= 0 else -((-n) // 2)
+
+
+def _picture_rect(screen, offset, size):
+    """Where the original puts the window: centred on the screen, below
+    the menu bar, with the frame's room (offset) around it, at least 80
+    pixels each way. Returns (left, top, right, bottom)."""
+    st, sl, sb, sr = screen
+    d5, d6 = offset
+    h, w = size
+    d7 = 20 if st == 0 and sl == 0 else 0
+    dh = _half(sr - sl - w)
+    dv = _half(sb - st - h - d7 - d6 - d5)
+    if d6 == 0:
+        dh, dv = max(dh, 0), max(dv, 0)
+    else:
+        dh, dv = max(dh, 4), max(dv, d5 + 3)
+    top, left, bottom, right = st + dv, sl + dh, sb - dv, sr - dh
+    top += d6 - d5 + d7
+    if right - left > w:
+        right = left + w
+    elif right - left < 80:
+        right = left + 80
+    if bottom - top > h:
+        bottom = top + h
+    elif bottom - top < 80:
+        bottom = top + 80
+    return (left, top, right, bottom)
+
+
+def _macpaint_png(data):
+    """A MacPaint document (after its 512-byte header) as a PNG."""
+    from .pngwrite import png_bytes
+    rows, o = [], 0
+    for _ in range(720):
+        row = bytearray()
+        while len(row) < 72 and o < len(data):
+            n = data[o]
+            o += 1
+            if n < 128:
+                row += data[o:o + n + 1]
+                o += n + 1
+            elif n > 128:
+                row += bytes([data[o]]) * (257 - n) if o < len(data) else b""
+                o += 1
+        row = bytes(x ^ 0xFF for x in row[:72].ljust(72, b"\0"))
+        rows.append(row)
+    return png_bytes(576, 720, rows, 0, 1)
+
+
+def _picture_file(it, name, ask):
+    """GetFilePath(name, [PICT, PNTG], ask): the file as given (a name with
+    no folder is looked for in the default folder) or, when it isn't there
+    and ask, the one picked in a file dialog. Its local path, or None."""
+    path = None
+    if name:
+        err, p = _mac_resolve(name if ":" in name else ":" + name)
+        if not err and os.path.isfile(p):
+            path = p
+    if path is None and ask:
+        leaf = name.split(":")[-1]
+        pats = _patterns(["PICT"])
+        pats = (pats[0], pats[1] + ["*.pntg", "*.mac"]) if pats else None
+        got = it.host.choose_file("file", "Where is “%s”?" % leaf if leaf else "", "", pats)
+        if got:
+            err, p = _mac_resolve(str(got))
+            if not err and os.path.isfile(p):
+                path = p
+    return path
+
+
+def _picture_source(it, name, source):
+    """(kind, data, title) of the picture: kind "PICT" or "PNTG", data
+    without the file header. Raises _PictureError with the original's code."""
+    if source == 1:
+        ask = True
+        if not name:
+            if _bool_param(it.props.get("lockerrordialogs", ht.FALSE)):
+                raise _PictureError(6)
+            try:     # SendCardMessage, then EvalExpr("it"), in the calling handler
+                sc = ht.Script('on __xcmd__\nanswer file "" of type "PNTG" or "PICT"\nend __xcmd__')
+                it.run_block(sc.handlers["__xcmd__"].body)
+                name = str(it.eval_toks(ht.tokenize("it")))
+            except ht.HTError:
+                raise _PictureError(2)
+            if not name:
+                raise _PictureError(999)
+            ask = False
+        path = _picture_file(it, name, ask)
+        if path is None:
+            raise _PictureError(999)
+        ftype = _finder_info(path)[0]
+        if ftype not in (b"PICT", b"PNTG"):
+            raise _PictureError(3)
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError:
+            raise _PictureError(4)
+        if len(data) < 512:
+            raise _PictureError(-39)            # eofErr: no room for the file header
+        from .hthost import local_to_mac
+        return ftype.decode(), data[512:], local_to_mac(path).split(":")[-1]
+    if not name:
+        raise _PictureError(1)
+    if source == 3:
+        raise _PictureError(-102)               # noTypeErr: HCX's clipboard holds text only
+    chain = it.host.resource_chain()
+    low = name.lower()
+    for res in chain:                           # GetNamedResource
+        for r in res:
+            if r[0] == "PICT" and r[2].lower() == low:
+                return "PICT", r[3], name
+    num = _hc_strtonum(name)[0]
+    for res in chain:                           # GetPicture(StrToNum(name))
+        for r in res:
+            if r[0] == "PICT" and r[1] == num:
+                return "PICT", r[3], r[2] or "PICT ID " + name
+    raise _PictureError(5)
+
+
 @xcmd("Picture")
 def picture_cmd(it, a):
-    """picture name[, source[, windowStyle[, visible[, depth[, floating]]]]] —
-    HyperCard's own picture window. `name` is a PICT resource (source
-    "resource") or a file. Clicks send mouseDownInPicture name, where."""
-    name = str(_arg(a, 0, "Picture"))
-    source = str(_arg(a, 1, "file")).lower() or "file"
-    style = str(_arg(a, 2, "zoom")).lower()
-    visible = ht.to_bool(_arg(a, 3, "true") or "true") if len(a) > 3 else True
-    png = it.host.picture_png(source, name)
-    if png is None:
-        it.result = "Couldn't find picture “%s”." % name
+    """picture [name[, source[, windowStyle[, visible[, depth[, floating]]]]]]
+    — HyperCard 2's picture window. name is a file (source "file", the
+    default; a file dialog when it isn't found or is empty), a PICT resource
+    (source "resource", by name or id) or the clipboard. The style is plain,
+    document, rect, zoom (the default), dialog, shadow, roundRect, windoid,
+    windoidZoom or a WDEF procID. Errors go to the result ("Couldn't display
+    picture. Resource not found." and the like, or "Cancel" when no file was
+    picked). Clicks in the window send mouseDownInPicture."""
+    n = len(a)
+    name = str(_arg(a, 0))
+    source = 1
+    if n > 1:
+        low = str(a[1]).lower()
+        source = 2 if low == "resource" else 3 if low == "clipboard" else 1
+    stale = 0       # what the last StrToNum left in outArgs (see floating)
+    if n > 4:
+        stale = _hc_strtonum(a[4])[0]
+    try:
+        kind, data, title = _picture_source(it, name, source)
+    except _PictureError as e:
+        code = e.args[0]
+        if code == 999:
+            it.result = "No such picture" if _bool_param(it.props.get("lockerrordialogs", ht.FALSE)) \
+                else "Cancel"
+        else:
+            it.result = "Couldn't display picture. %s." % _PICTURE_ERRORS.get(code, "Got error %d" % code)
         return
-    import os as _os
-    title = _os.path.basename(name) if "/" in name else name.split(":")[-1]
-    it.host.window_create(title, "picture", {"png": png, "visible": visible, "style": style})
+    if kind == "PNTG":
+        size, png = (720, 576), _macpaint_png(data)
+    else:
+        import struct
+        t, l, b, r = struct.unpack(">hhhh", data[2:10]) if len(data) >= 10 else (0, 0, 0, 0)
+        size = (b - t, r - l)
+        try:
+            from . import pict
+            png = pict.to_png(data)
+        except Exception:  # noqa: BLE001 - a picture HCX can't draw still gets its window
+            png = None
+    procid, offset = 8, (0, 20)
+    if n > 2:
+        low = str(a[2]).lower()
+        for sname, pid, off in _PICTURE_STYLES:
+            if low == sname:
+                procid, offset = pid, off
+                break
+        else:
+            procid = ((_hc_strtonum(a[2])[0] + 0x8000) & 0xFFFF) - 0x8000
+            stale = procid
+    if procid in (0, 8, 2058):          # room for the grow box
+        size = (size[0] + 15, size[1] + 15)
+    try:
+        sl, st, sr, sb = (int(ht.to_num(x)) for x in str(it.host.screen_rect()).split(",")[:4])
+    except (ht.HTError, ValueError):
+        sl, st, sr, sb = 0, 0, 1920, 1080
+    rect = _picture_rect((st, sl, sb, sr), offset, size)
+    visible = _bool_param(a[3]) if n > 3 else True
+    if n > 5:
+        floating = _bool_param(a[5])
+        if floating is None:
+            floating = stale != 0
+    else:
+        floating = procid in (2050, 2058, 2, 3)
+    style = next((s for s, pid, _o in _PICTURE_STYLES if pid == procid), str(procid))
+    it.host.window_create(title, "picture", {"png": png, "visible": visible is not False, "style": style,
+                                             "procid": procid, "floating": floating, "rect": rect})
 
 
 # -- color (HyperCard 2.x Color Tools) ----------------------------------------------------------
