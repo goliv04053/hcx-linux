@@ -31,6 +31,11 @@
   <launchable type="desktop-id">io.github.pgostation.HCX.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="3.4" date="2026-11-29">
+      <description>
+        <p>Many more externals (XCMDs and XFCNs) now work natively, checked case by case against the original 68000 code: the file, folder and resource externals by Frederic Rinaldi, Apple and others (FileCopy, GetDir, CopyRes, ResText, FileName, CreateFolder, DeleteFile and more), the text externals (FullReplace, FullFind, FullSort, Substitute, Search), the pop-up menus (PopUpMenu, HPopUpMenu, FullHPop), ListSelect and ShowList, and HyperCard 2's own Picture window.</p>
+      </description>
+    </release>
     <release version="3.3.1" date="2026-11-22">
       <description>
         <p>Opens DiskDoubler archives and disk images that come inside an archive, such as the Voyager Expanded Books.</p>
