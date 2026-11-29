@@ -17,6 +17,8 @@ import re
 import time
 
 import os as _os
+
+from . import intlsort
 TRACE = bool(_os.environ.get("HCX_TRACE"))
 MAX_DEPTH = 64
 MAX_STEPS = 2_000_000
@@ -1916,6 +1918,7 @@ class Interp:
         ref = p.container(stop=("ascending", "descending", "text", "numeric", "international", "datetime", "by"))
         desc = False
         numeric = False
+        intl = False
         by = None
         while not p.at_end():
             w = p.next().low
@@ -1923,6 +1926,8 @@ class Interp:
                 desc = True
             elif w in ("numeric", "datetime"):
                 numeric = True
+            elif w == "international":
+                intl = True
             elif w == "by":
                 by = p.toks[p.i:]
                 break
@@ -1946,7 +1951,10 @@ class Interp:
             # HyperCard puts lines that are not numbers before the numbers.
             order.sort(key=lambda k: (1, to_num(keys[k])) if is_number(keys[k]) else (0, 0), reverse=desc)
         else:
-            order.sort(key=lambda k: keys[k].lower(), reverse=desc)
+            # text: the Mac's character classes, without case or accents
+            # ("apple" = "APPLE" = "äpplé"); international: IUMagString
+            sk = intlsort.sort_key if intl else intlsort.primary_key
+            order.sort(key=lambda k: sk(keys[k]), reverse=desc)
         parts = [parts[k] for k in order]
         self.put_into(ref, sep.join(parts) + (sep if trail else ""))
 
@@ -1973,7 +1981,7 @@ class Interp:
                     bg = o.a
             else:
                 p.next()   # a stack name: only the current stack can be sorted
-        desc = numeric = dt = False
+        desc = numeric = dt = intl = False
         by = None
         while not p.at_end():
             w = p.next().low
@@ -1983,6 +1991,8 @@ class Interp:
                 numeric = True
             elif w == "datetime":
                 dt = True
+            elif w == "international":
+                intl = True
             elif w == "by":
                 by = p.toks[p.i:]
                 break
@@ -2012,7 +2022,7 @@ class Interp:
                     return (1, _parse_date(v))
                 except Exception:  # noqa: BLE001
                     return (0, 0)
-            return v.lower()
+            return intlsort.sort_key(v) if intl else intlsort.primary_key(v)
         order = sorted(slots, key=key, reverse=desc)
         cards = list(st.cards)
         for slot, src in zip(slots, order):

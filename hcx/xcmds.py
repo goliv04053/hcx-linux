@@ -433,9 +433,9 @@ def _strip_marks(text):
 
 
 def _intl_key(text):
-    """Sort key like the International Utilities' IUMagString: letters
-    without case or accents first, then the Mac Roman bytes break ties."""
-    return (_strip_marks(text).upper(), text.encode("mac_roman", "replace"))
+    """Sort key in the International Utilities' IUMagString order."""
+    from . import intlsort
+    return intlsort.sort_key(text)
 
 
 _SEP_NAMES = {"space": " ", "return": "\n", "tab": "\t", "quote": '"'}
@@ -2499,10 +2499,8 @@ def _ls_sorted(texts):
     order = list(range(len(texts)))
 
     def cmp(a, b):
-        ka, kb = _intl_key(_ls_text(a)), _intl_key(_ls_text(b))
-        if ka[0] != kb[0]:
-            return -1 if ka[0] < kb[0] else 1
-        return 0 if a == b else (-1 if a < b else 1)
+        from . import intlsort
+        return intlsort.compare(_ls_text(a), _ls_text(b))
 
     def qs(lo, hi):
         i, j = lo, hi

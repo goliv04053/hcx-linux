@@ -2410,18 +2410,11 @@ def _debug_str(tb, op):
 
 # -- International Utilities and Script Manager --------------------------------------------------------
 
-def _primary(b):
-    """A Mac Roman string's primary sort key: case and accents ignored."""
-    import unicodedata
-    t = b.decode("mac_roman", "replace")
-    return "".join(c for c in unicodedata.normalize("NFD", t) if not unicodedata.combining(c)).upper()
-
-
 def _mag_compare(a, b):
-    pa, pb = _primary(a), _primary(b)
-    if pa != pb:
-        return -1 if pa < pb else 1
-    return 0 if a == b else (-1 if a < b else 1)
+    """IUMagString: the Mac's international order (hcx.intlsort, from
+    Inside Macintosh I)."""
+    from hcx import intlsort
+    return intlsort.compare(a.decode("mac_roman", "replace"), b.decode("mac_roman", "replace"))
 
 
 @tb_trap(0xA9EB)
