@@ -1314,9 +1314,23 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         files = res.files
 
         def use(_t):
+            if names:
+                # the kanji fonts take a while: copy in the background
+                self.toast(_("Copying the Mac fonts…"))
+
+                def work():
+                    from . import macfonts
+                    n = macfonts.import_fonts(files, register_now=False)
+                    GLib.idle_add(lambda: done(n) and False)
+                threading.Thread(target=work, daemon=True).start()
+            else:
+                done(0)
+
+        def done(n):
             from . import macfonts
             from .hthost import save_home_stack
-            n = macfonts.import_fonts(files) if names else 0
+            if n:
+                macfonts.register()
             if home is not None:
                 try:
                     save_home_stack(home)
