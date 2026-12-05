@@ -74,6 +74,9 @@ ENCODING = ["mac_roman"]  # set by the importer (mac_roman or shift_jis)
 
 def decode_mac_text(b):
     enc = ENCODING[0]
+    if enc == "shift_jis":
+        from . import macjapanese
+        return macjapanese.decode(b)
     try:
         return b.decode(enc)
     except UnicodeDecodeError:

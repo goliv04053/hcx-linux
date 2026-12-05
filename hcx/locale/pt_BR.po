@@ -279,7 +279,7 @@ msgstr "Centralizado"
 msgid "Align right"
 msgstr "À direita"
 
-#: hcx/scriptui.py:76 hcx/scriptui.py:97 hcx/window.py:1116 hcx/window.py:1354
+#: hcx/scriptui.py:76 hcx/scriptui.py:97 hcx/window.py:1116 hcx/window.py:1368
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -287,19 +287,19 @@ msgstr "Cancelar"
 msgid "OK"
 msgstr "OK"
 
-#: hcx/scriptui.py:351 hcx/window.py:1118
+#: hcx/scriptui.py:353 hcx/window.py:1118
 msgid "Save"
 msgstr "Salvar"
 
-#: hcx/scriptui.py:351
+#: hcx/scriptui.py:353
 msgid "Open"
 msgstr "Abrir"
 
-#: hcx/scriptui.py:365 hcx/window.py:1189
+#: hcx/scriptui.py:367 hcx/window.py:1189
 msgid "All files"
 msgstr "Todos os arquivos"
 
-#: hcx/scriptui.py:461
+#: hcx/scriptui.py:463
 msgid "Close"
 msgstr "Fechar"
 
@@ -387,7 +387,7 @@ msgstr "Codificação do texto"
 msgid "Reimport Stack"
 msgstr "Reimportar pilha"
 
-#: hcx/window.py:143 hcx/window.py:1469
+#: hcx/window.py:143 hcx/window.py:1483
 msgid "Export Package…"
 msgstr "Exportar pacote .hcxs…"
 
@@ -539,34 +539,38 @@ msgstr "Usar"
 msgid "Use It"
 msgstr "Usar"
 
-#: hcx/window.py:1329
+#: hcx/window.py:1319
+msgid "Copying the Mac fonts…"
+msgstr "Copiando as fontes do Mac…"
+
+#: hcx/window.py:1343
 msgid "%d Mac fonts copied to HCX. Stacks now use them."
 msgstr "%d fontes do Mac copiadas para o HCX. As pilhas já usam elas."
 
-#: hcx/window.py:1331
+#: hcx/window.py:1345
 msgid "HCX will use this Home stack for “go home”."
 msgstr "O HCX vai usar esta pilha Home no “go home”."
 
-#: hcx/window.py:1333
+#: hcx/window.py:1347
 msgid "No fonts could be read."
 msgstr "Não foi possível ler as fontes."
 
-#: hcx/window.py:1338
+#: hcx/window.py:1352
 msgid "This disk image contains several stacks."
 msgstr "Esta imagem de disco tem várias pilhas."
 
-#: hcx/window.py:1339
+#: hcx/window.py:1353
 msgid "This archive contains several stacks."
 msgstr "Este arquivo compactado tem várias pilhas."
 
-#: hcx/window.py:1340
+#: hcx/window.py:1354
 msgid "Choose a Stack"
 msgstr "Escolha uma pilha"
 
-#: hcx/window.py:1382
+#: hcx/window.py:1396
 msgid "Importing…"
 msgstr "Importando…"
 
-#: hcx/window.py:1484
+#: hcx/window.py:1498
 msgid "Package exported to %s"
 msgstr "Pacote exportado para %s"
