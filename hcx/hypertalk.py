@@ -1759,6 +1759,7 @@ class Interp:
                 (p.peek_low() in ("word", "char") and not (p.peek(1) is not None and p.peek(1).kind == "num"
                                                           and p.peek_low(2) in ("of", "in", "to"))):
             mode = p.next().low
+        intl = self._find_international(p)
         text = p.expr(stop=("in", "of"))
         text, mode = self._find_mode_var(p, text, mode, ("in", "of"))
         field = None
@@ -1775,7 +1776,15 @@ class Interp:
                         field = o
                 except HTError:
                     pass
-        self.host.find(text, mode, field, marked)
+        self.host.find(text, mode, field, marked, intl)
+
+    @staticmethod
+    def _find_international(p):
+        """`find [form] international text`: the marks and diphthongs count."""
+        if p.peek_low() == "international" and p.peek(1) is not None:
+            p.next()
+            return True
+        return False
 
     _FIND_MODES = ("whole", "string", "word", "words", "chars", "char", "normal")
 
@@ -1879,9 +1888,10 @@ class Interp:
             mode = "normal"
             if p.peek_low() in ("whole", "string", "word", "words", "chars", "char"):
                 mode = p.next().low
+            intl = self._find_international(p)
             text = p.expr(stop=("in",))
             text, mode = self._find_mode_var(p, text, mode, ("in",))
-            for c in h.find_cards(text, mode):
+            for c in h.find_cards(text, mode, intl):
                 c.marked = on
             return
         if len(rest) > 2 and rest[0] in ("cards", "cds") and rest[1] == "where":
@@ -2317,7 +2327,7 @@ class Parser:
             if is_number(a) and is_number(c):
                 x, y = to_num(a), to_num(c)
             else:
-                x, y = str(a).lower(), str(c).lower()
+                x, y = intlsort.lexical_key(a), intlsort.lexical_key(c)
             r = {"<": x < y, ">": x > y, "<=": x <= y, "≤": x <= y, ">=": x >= y, "≥": x >= y}[op]
             return b(r)
         if op == "contains":

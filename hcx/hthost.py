@@ -10,6 +10,7 @@ import re
 import sys
 import time
 
+from . import intlsort
 from . import hypertalk as ht
 from .hypertalk import HTError, Obj, Parser, ORDINALS, OBJ_WORDS
 
@@ -607,20 +608,25 @@ class HostMixin:
         return out
 
     @staticmethod
-    def match_text(text, query, mode):
-        """(start, end) of the first match of query in text, or None."""
-        low = text.lower()
-        q = query.lower().strip()
+    def match_text(text, query, mode, international=False):
+        """(start, end) of the first match of query in text, or None. Case
+        and diacritical marks don't count unless international."""
+        low, where = intlsort.search_fold(text, international)
+        q = intlsort.search_fold(query, international)[0].strip()
         if not q:
             return None
+
+        def span(s0, s1):
+            return where[s0], where[s1 - 1] + 1
+
         if mode in ("string",):
             k = low.find(q)
-            return (k, k + len(q)) if k >= 0 else None
+            return span(k, k + len(q)) if k >= 0 else None
         if mode == "whole":
             for m in re.finditer(re.escape(q), low):
                 s0, s1 = m.start(), m.end()
                 if (s0 == 0 or not low[s0 - 1].isalnum()) and (s1 == len(low) or not low[s1].isalnum()):
-                    return (s0, s1)
+                    return span(s0, s1)
             return None
         words = q.split()
         first = None
@@ -634,14 +640,15 @@ class HostMixin:
             if m is None:
                 return None
             if first is None:
-                first = (m.start(), m.end())
+                first = span(m.start(), m.end())
         return first
 
-    def find_cards(self, text, mode="normal"):
+    def find_cards(self, text, mode="normal", international=False):
         return [c for c in self.stack.cards
-                if not c.dont_search and any(self.match_text(t, text, mode) for _, _, _, t in self.card_fields(c))]
+                if not c.dont_search and any(self.match_text(t, text, mode, international)
+                                             for _, _, _, t in self.card_fields(c))]
 
-    def find(self, text, mode="normal", field=None, marked=False):
+    def find(self, text, mode="normal", field=None, marked=False, international=False):
         """HyperTalk find: searches from the current position, goes to the card
         and shows the match. Sets the result to "not found" when nothing matches."""
         it = self.interp
@@ -650,7 +657,7 @@ class HostMixin:
         n = len(cards)
         cur = cards.index(self.card) if self.card in cards else 0
         last = getattr(self, "_found", None)
-        if last is not None and (last[0] is not self.card or last[5] != (text, mode)):
+        if last is not None and (last[0] is not self.card or last[5] != (text, mode, international)):
             last = None
         for step in range(n + 1):
             card = cards[(cur + step) % n]
@@ -668,10 +675,10 @@ class HostMixin:
                         offset = last[3][1]
                 if step == n and (last is None or j > last[4] or (j == last[4] and offset >= last[3][0])):
                     break
-                m = self.match_text(t[offset:], text, mode)
+                m = self.match_text(t[offset:], text, mode, international)
                 if m is not None:
                     span = (m[0] + offset, m[1] + offset)
-                    self._found = (card, kind, p, span, j, (text, mode), layer)
+                    self._found = (card, kind, p, span, j, (text, mode, international), layer)
                     it.result = ""
                     if card is not self.card:
                         self.go_index(cards.index(card))
