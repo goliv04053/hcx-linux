@@ -52,6 +52,7 @@ class Toolbox:
         self.it = it
         self.heap = m.heap
         self.res_err = 0
+        self.res_changed = set()        # handles of resources with resChanged set
         self.used = collections.Counter()   # trap word -> calls, for tools/xemu/compare.py
         self.res_load = True
         self.cur_res = 1
@@ -210,14 +211,21 @@ class Toolbox:
     def get_resource(self, rtype, rid=None, name=None, one=False):
         f, r = self.find_res(rtype, rid, name, one)
         if r is None:
-            self.res_err = resNotFound
+            # a type that no open file has: NIL, but noErr (Inside Macintosh I, GetResource)
+            known = any(x[0] == rtype for fs in self.files.values() for x in fs)
+            self.res_err = resNotFound if known else noErr
             return 0
         self.res_err = noErr
         return self.res_handle(f, r)
 
+    def all_files(self):
+        """Every open resource file, newest first: what GetIndResource and
+        CountResources look at, whatever UseResFile chose."""
+        return [f for f in self.order if f in self.files] + [f for f in self.files if f not in self.order]
+
     def indexed(self, rtype, index, one):
         n = 0
-        for f in self.search_files(one):
+        for f in (self.search_files(True) if one else self.all_files()):
             for r in self.files.get(f, []):
                 if r[0] == rtype:
                     n += 1
@@ -959,7 +967,7 @@ def _get_ind_resource(tb, op):
     idx = m.pops16()
     rtype = _ostype(m.pop32())
     f, r = tb.indexed(rtype, idx, False)
-    tb.res_err = noErr if r else resNotFound
+    tb.res_err = noErr if r else resNotFound     # also for an index <= 0 (More Macintosh Toolbox)
     tb.ret32(tb.res_handle(f, r) if r else 0)
 
 
@@ -976,7 +984,7 @@ def _get1_ind_resource(tb, op):
 @tb_trap(0xA99C)
 def _count_resources(tb, op):
     rtype = _ostype(tb.m.pop32())
-    tb.ret16(sum(1 for f in tb.search_files(False) for r in tb.files.get(f, []) if r[0] == rtype))
+    tb.ret16(sum(1 for f in tb.all_files() for r in tb.files.get(f, []) if r[0] == rtype))
 
 
 @tb_trap(0xA80D)
@@ -987,7 +995,7 @@ def _count1_resources(tb, op):
 
 def _types(tb, one):
     out = []
-    for f in tb.search_files(one):
+    for f in (tb.search_files(True) if one else tb.all_files()):
         for r in tb.files.get(f, []):
             if r[0] not in out:
                 out.append(r[0])
@@ -1025,21 +1033,23 @@ def _get1_ind_type(tb, op):
 @tb_trap(0xA9A3)
 def _release_resource(tb, op):
     h = tb.m.pop32() & 0xFFFFFF
-    info = tb.handle_res.pop(h, None)
-    if info:
+    info = tb.handle_res.get(h)
+    if info and h not in tb.res_changed:    # a changed resource stays (noErr all the same)
+        del tb.handle_res[h]
         tb.res_handles.pop(info[:3], None)
         tb.heap.dispose(h)
-    tb.res_err = noErr
+    tb.res_err = noErr if info else resNotFound
 
 
 @tb_trap(0xA992)
 def _detach_resource(tb, op):
     h = tb.m.pop32() & 0xFFFFFF
-    info = tb.handle_res.pop(h, None)
-    if info:
+    info = tb.handle_res.get(h)
+    if info and h not in tb.res_changed:
+        del tb.handle_res[h]
         tb.res_handles.pop(info[:3], None)
         tb.heap.set_flags(h, tb.heap.flags(h) & ~0x20)
-    tb.res_err = noErr
+    tb.res_err = noErr if info else resNotFound
 
 
 @tb_trap(0xA9A2)
@@ -1052,7 +1062,7 @@ def _load_resource(tb, op):
             if r[0] == rtype and r[1] == rid:
                 tb.heap.set_size(h, len(r[3]))
                 tb.m.wbytes(tb.heap.deref(h), r[3])
-    tb.res_err = noErr
+    tb.res_err = noErr if info else resNotFound
 
 
 @tb_trap(0xA997, 0xA9C4, 0xA81A)
@@ -1086,8 +1096,7 @@ def _open_res_file(tb, op):
         if res or len(fork) >= 256:     # an empty map (CreateResFile) opens too
             for ref, entries in tb.files.items():       # already open: the same refNum
                 if ref >= 100 and getattr(tb, "res_paths", {}).get(ref) == path:
-                    tb.cur_res = ref
-                    tb.res_err = noErr
+                    tb.res_err = noErr      # its refNum, but it doesn't become the current file
                     return tb.ret16(ref)
             ref = tb.open_res_file(res)
             tb.res_paths = getattr(tb, "res_paths", {})
@@ -1137,13 +1146,20 @@ def _create_res_file(tb, op):
 @tb_trap(0xA99A)
 def _close_res_file(tb, op):
     ref = tb.m.pops16()
+    found = ref in tb.files or ref == 0
     if ref >= 100 and ref in tb.files:
         _write_res_file(tb, ref)
         del tb.files[ref]
         tb.order.remove(ref)
+        for h, info in list(tb.handle_res.items()):     # its resources are released
+            if info[0] == ref:
+                del tb.handle_res[h]
+                tb.res_handles.pop(info[:3], None)
+                tb.res_changed.discard(h)
+                tb.heap.dispose(h)
         if tb.cur_res == ref:
             tb.cur_res = tb.order[0]
-    tb.res_err = noErr
+    tb.res_err = noErr if found else -193     # resFNotFound
 
 
 @tb_trap(0xA9AF)
@@ -1198,8 +1214,10 @@ def _get_res_info(tb, op):
 
 @tb_trap(0xA9A6)
 def _get_res_attrs(tb, op):
-    h = tb.m.pop32()
-    tb.ret16(0 if (h & 0xFFFFFF) in tb.handle_res else 0)
+    h = tb.m.pop32() & 0xFFFFFF
+    known = h in tb.handle_res
+    tb.res_err = noErr if known else resNotFound
+    tb.ret16(0x02 if h in tb.res_changed else 0)      # resChanged
 
 
 @tb_trap(0xA9A5, 0xA821)
@@ -1211,6 +1229,7 @@ def _size_resource(tb, op):
         for r in tb.files.get(info[0], []):
             if r[0] == info[1] and r[1] == info[2]:
                 n = len(r[3])
+    tb.res_err = noErr if info else resNotFound
     tb.ret32(n)
 
 
@@ -1246,10 +1265,14 @@ def _add_resource(tb, op):
     rid = m.pops16()
     rtype = _ostype(m.pop32())
     h = m.pop32() & 0xFFFFFF
+    if not h or h in tb.handle_res or not tb.heap.is_handle(h):
+        tb.res_err = -194           # addResFailed: NIL, or already a resource
+        return
     entry = (rtype, rid, name, tb.heap.handle_data(h))
     tb.files.setdefault(tb.cur_res, []).insert(0, entry)
     tb.res_handles[(tb.cur_res, rtype, rid)] = h
     tb.handle_res[h] = (tb.cur_res, rtype, rid, name)
+    tb.res_changed.add(h)
     _mark(tb, tb.cur_res)
     tb.res_err = noErr
 
@@ -1263,12 +1286,21 @@ def _res_write(tb, op):
     if n in (0x1AA, 0x1B0):
         h = m.pop32() & 0xFFFFFF
         info = tb.handle_res.get(h)
-        if info:
+        if not info:
+            tb.res_err = resNotFound
+        elif n == 0x1AA:                    # ChangedResource
+            tb.res_changed.add(h)
             _mark(tb, info[0])
-            if n == 0x1B0:
-                _write_res_file(tb, info[0])
-    elif n == 0x199:
-        _write_res_file(tb, m.pops16())
+        elif h in tb.res_changed:           # WriteResource: only a changed one
+            tb.res_changed.discard(h)
+            _write_res_file(tb, info[0])
+    elif n == 0x199:                        # UpdateResFile
+        ref = m.pops16()
+        if ref not in tb.files and ref != 0:
+            tb.res_err = -193               # resFNotFound
+        else:
+            _write_res_file(tb, ref)
+            tb.res_changed -= {h for h, i in tb.handle_res.items() if i[0] == ref}
     elif n == 0x1A9:            # SetResInfo(h, id, name)
         name_p, rid, h = m.pop32(), m.pops16(), m.pop32() & 0xFFFFFF
         info = tb.handle_res.get(h)
@@ -1285,15 +1317,21 @@ def _res_write(tb, op):
         tb.res_handles[(f, rtype, rid)] = h
         tb.handle_res[h] = (f, rtype, rid, name)
         _mark(tb, f)
-    elif n == 0x1A7:
-        m.pop16(), m.pop32()
+    elif n == 0x1A7:                        # SetResAttrs(h, attrs)
+        m.pop16()
+        if (m.pop32() & 0xFFFFFF) not in tb.handle_res:
+            tb.res_err = resNotFound
 
 
 @tb_trap(0xA9AD)
 def _rmve_resource(tb, op):
     h = tb.m.pop32() & 0xFFFFFF
-    info = tb.handle_res.pop(h, None)
+    info = tb.handle_res.get(h)
+    if info and info[0] != tb.cur_res:      # only from the current resource file
+        info = None
     if info:
+        del tb.handle_res[h]
+        tb.res_changed.discard(h)
         f, rtype, rid, _n = info
         tb.files[f] = [r for r in tb.files.get(f, []) if not (r[0] == rtype and r[1] == rid)]
         tb.res_handles.pop((f, rtype, rid), None)
@@ -1310,9 +1348,9 @@ def _unique_id(tb, op):
     files = [tb.cur_res] if op & 0x3FF == 0x010 else list(tb.files)
     used = {r[1] for f in files for r in tb.files.get(f, []) if r[0] == rtype}
     tb.rng = getattr(tb, "rng", None) or random.Random(1)
-    n = tb.rng.randint(0, 32767)
+    n = tb.rng.randint(128, 32767)          # System 7: never below 128 (More Macintosh Toolbox)
     while n in used:
-        n = tb.rng.randint(0, 32767)
+        n = tb.rng.randint(128, 32767)
     tb.ret16(n)
 
 
@@ -2423,10 +2461,13 @@ def _pack4(tb, op):
 
 
 def _identical(a, b):
-    """IUMagIDString (IUEqualString): 0 when the strings are the same but
-    for case, else 1. Rinaldi's GetDir relies on the case: it upper-cases
-    its "n=" pattern and compares it with the names as they are."""
-    return 0 if _fold(a, False, True) == _fold(b, False, True) else 1
+    """IUMagIDString (IUEqualString): 0 when the strings are equal "without
+    regard for secondary ordering" (Inside Macintosh I), that is but for
+    case and diacritical marks ('Rose' and 'rose'; Æ is AE), else 1.
+    Rinaldi's GetDir relies on the case: it upper-cases its "n=" pattern
+    and compares it with the names as they are."""
+    from hcx import intlsort
+    return 0 if intlsort.equal(bytes(a).decode("mac_roman"), bytes(b).decode("mac_roman")) else 1
 
 
 @tb_trap(0xA9ED)

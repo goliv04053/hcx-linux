@@ -92,3 +92,45 @@ def equal(a, b):
 
 
 cmp_key = functools.cmp_to_key(compare)
+
+
+def _build_base():
+    """Each Mac Roman character as find sees it without international: the
+    first lowercase character of its row, a ligature as its two letters."""
+    base = {}
+    for row in _ROWS:
+        head = row[0].lower()
+        for c in row:
+            base[c] = head
+    for lig, pair in _LIGATURES.items():
+        base[lig] = pair.lower()
+    return base
+
+
+_BASE = _build_base()
+
+
+def lexical_key(text):
+    """The key of HyperTalk's lexical comparison (<, >, <=, >=): the order of
+    the Mac's character table (Script Language Guide, chapter 7), but for
+    case, as in "A" = "a"."""
+    out = []
+    for c in str(text).lower():
+        try:
+            out.append(c.encode("mac_roman")[0])
+        except UnicodeEncodeError:
+            out.append(0x10000 + ord(c))
+    return tuple(out)
+
+
+def search_fold(text, international=False):
+    """text as find compares it, and where each of its characters came from.
+    find pays no attention to case or diacritical marks (apple Cømpüter is
+    aPPle cOmputer); with international it keeps the marks and the
+    diphthongs (Script Language Guide, find; HyperTalk Reference)."""
+    out, where = [], []
+    for k, c in enumerate(str(text)):
+        f = c.lower() if international else _BASE.get(c) or c.lower()
+        out.append(f)
+        where.extend([k] * len(f))
+    return "".join(out), where
