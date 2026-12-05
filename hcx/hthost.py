@@ -610,7 +610,8 @@ class HostMixin:
     @staticmethod
     def match_text(text, query, mode, international=False):
         """(start, end) of the first match of query in text, or None. Case
-        and diacritical marks don't count unless international."""
+        and diacritical marks don't count unless international, which looks
+        for the exact characters."""
         low, where = intlsort.search_fold(text, international)
         q = intlsort.search_fold(query, international)[0].strip()
         if not q:

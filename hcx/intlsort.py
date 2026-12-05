@@ -1,56 +1,53 @@
-"""The Macintosh's international string ordering (Inside Macintosh I, "The
-International Utilities Package", figure 6), as IUMagString and HyperCard's
-sort use it.
+"""The Macintosh's international string ordering, as IUMagString, HyperCard's
+sort and HyperTalk's < and > use it, and the case and diacritical folding
+of HyperTalk's =, contains, is in and offset.
 
 The Mac Roman characters are ranked in a two-dimensional table: each row is
 a class of characters (all the A's, with and without case and accents),
-and the rows are ordered by the code of their first character. Comparing
-two strings looks at the rows first (the primary ordering) and only when
-those are equal at the order within the rows (the secondary ordering):
+and the rows are ordered. Comparing two strings looks at the rows first
+(the primary ordering) and only when those are equal at the order within
+the rows (the secondary ordering), from the first character on:
 'Ac' > 'ab' but 'Ab' < 'ab'. A shorter string that is the start of a
-longer one comes first ('a' < 'Ab'). The ligatures Æ æ Œ œ (and ﬁ ﬂ) are
-the two letters they join in the primary ordering and come after them in
-the secondary one.
+longer one comes first ('a' < 'Ab'). The ligatures Æ æ Œ œ ß ﬁ ﬂ are the
+two letters they join in the primary ordering and come after them in the
+secondary one (AE < Ae < Æ < ae < æ).
 
-Inside Macintosh I predates the characters $D9-$FF of Mac Roman; the
-accented capitals among them go in their letters' rows after the capitals
-the book lists, ı goes in the I row and the rest are rows of their own."""
+The table was measured in HyperCard 2.2 under System 7.5.3 (U.S.), comparing
+every pair of characters: it is the order of Inside Macintosh I, figure 6,
+with the characters added to Mac Roman later put in it, the accented
+capitals in their letters' order (À after Á), ı tied with i, Ÿ after ÿ and
+ª º Ω among the symbols."""
 
 import functools
 
-# Rows with more than one character, in their secondary order (figure 6).
-_ROWS = [
-    "  ",                      # space, nonbreaking space
-    '"«»“”',
-    "'‘’",
-    "AÀÄÃÅÁÂaáàâäãå",
-    "CÇcç",
-    "EÉÊËÈeéèêë",
-    "IÍÎÏÌiíìîïı",
-    "NÑnñ",
-    "OÖÕØÓÔÒoóòôöõø",
-    "UÜÚÛÙuúùûü",
-    "YŸyÿ",
+# The rows in their order, each with its characters in their secondary order.
+_ORDER = [
+    *"\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c\x0d\x0e\x0f"
+     "\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f",
+    " \u00a0", "!", '"«»“”', *"#$%&", "'‘’", *"()*+,-./0123456789:;<=>?@",
+    "AÁÀÂÄÃÅaáàâäãå", "Ææ", "Bb", "CÇcç", "Dd", "EÉÈÊËeéèêë", "Ff", "ﬁ", "ﬂ",
+    "Gg", "Hh", "IÍÌÎÏiıíìîï", "Jj", "Kk", "Ll", "Mm", "NÑnñ",
+    "OÓÒÔÖÕØoóòôöõø", "Œœ", "Pp", "Qq", "Rr", "Ss", "ß", "Tt", "UÚÙÛÜuúùûü",
+    "Vv", "Ww", "Xx", "YyÿŸ", "Zz",
+    *"[\\]^_`{|}~\x7f†°¢£§•¶®©™´¨≠∞±≤≥¥µ∂∑∏π∫ªºΩ¿¡¬√ƒ≈∆…–—÷◊⁄€‹›‡·‚„‰\uf8ffˆ˜¯˘˙˚¸˝˛ˇ",
 ]
-_LIGATURES = {"Æ": "AE", "æ": "ae", "Œ": "OE", "œ": "oe", "ﬁ": "fi", "ﬂ": "fl"}
+_LIGATURES = {"Æ": "AE", "æ": "ae", "Œ": "OE", "œ": "oe", "ß": "ss", "ﬁ": "fi", "ﬂ": "fl"}
+_TIED = {"ı": "i"}                      # no difference at all, not even a secondary one
 
 
 def _build():
-    table = {}
-    for code in range(256):
-        c = bytes([code]).decode("mac_roman")
-        table[c] = ((code,), (0,))
-    for row in _ROWS:
-        head = row[0].encode("mac_roman")[0]
+    table = {"\x00": ((0,), (0,))}
+    for r, row in enumerate(_ORDER, 1):
         for k, c in enumerate(row):
-            table[c] = ((head,), (k,))
-    for up in "BDFGHJKLMPQRSTVWXZ":      # "letters not shown are like B b"
-        table[up] = ((ord(up),), (0,))
-        table[up.lower()] = ((ord(up),), (1,))
-    # A ligature is its two letters, then after them: AE < ae < Æ < æ.
-    for k, (lig, pair) in enumerate(_LIGATURES.items()):
-        prim = tuple(table[x][0][0] for x in pair)
-        table[lig] = (prim, (100 + k % 2,) * 2)
+            table[c] = ((r,), (k,))
+    for c, same in _TIED.items():
+        table[c] = table[same]
+    # HCX keeps HyperCard's return (13) as a newline
+    table["\n"], table["\r"] = table["\r"], table["\n"]
+    # a ligature is its first letter, then its second one after all of that row
+    for lig, pair in _LIGATURES.items():
+        first, second = table[pair[0]], table[pair[1]]
+        table[lig] = (first[0] + second[0], first[1] + (100,))
     return table
 
 
@@ -76,7 +73,8 @@ def primary_key(text):
 
 def sort_key(text):
     """The key for IUMagString's order (HyperCard's sort style
-    international): the rows, then the order within the rows."""
+    international, HyperTalk's < and >): the rows, then the order within
+    the rows."""
     return _units(text)
 
 
@@ -94,43 +92,60 @@ def equal(a, b):
 cmp_key = functools.cmp_to_key(compare)
 
 
-def _build_base():
-    """Each Mac Roman character as find sees it without international: the
-    first lowercase character of its row, a ligature as its two letters."""
-    base = {}
-    for row in _ROWS:
-        head = row[0].lower()
-        for c in row:
-            base[c] = head
-    for lig, pair in _LIGATURES.items():
-        base[lig] = pair.lower()
-    return base
+# HyperTalk's =, contains, is in and offset ignore case and diacritical marks
+# one character for one character (the Toolbox's EqualString without case or
+# marks): Æ is an A and Œ an O, ß and ı are themselves, and ≈ is the
+# character 5. Measured in HyperCard 2.2 for every pair of characters.
+_EQUAL_CLASSES = [
+    "AaÄÅáàâäãåÆªæÀÃÂÁ", "CcÇç", "EeÉéèêëÊËÈ", "IiíìîïÍÎÏÌ", "NnÑñ",
+    "OoÖóòôöõØºøÕŒœÓÔÒ", "UuÜúùûüÚÛÙ", "YyÿŸ", "\x05≈",
+]
 
 
-_BASE = _build_base()
+def _build_fold():
+    fold = {}
+    for c in "BDFGHJKLMPQRSTVWXZ":
+        fold[c] = c.lower()
+    for cls in _EQUAL_CLASSES:
+        for c in cls:
+            fold[c] = cls[1] if cls[0].isupper() else cls[0]
+    return fold
 
 
-def lexical_key(text):
-    """The key of HyperTalk's lexical comparison (<, >, <=, >=): the order of
-    the Mac's character table (Script Language Guide, chapter 7), but for
-    case, as in "A" = "a"."""
+_FOLD = _build_fold()
+
+
+def fold(text):
+    """text as HyperTalk's = and contains see it: the same length, each
+    character in its class's lowercase."""
+    return "".join(_FOLD.get(c, c) for c in str(text))
+
+
+def text_key(text):
+    """The key of HyperCard's sort ... text: each character as = sees it
+    (case and accents gone, Æ an a, Œ an o), then by its Mac Roman code
+    taken as a signed byte, so ß, ﬁ, ı and the other characters from 128 up
+    that keep their own form come before the space, the digits and the
+    letters. Measured in HyperCard 2.2."""
     out = []
-    for c in str(text).lower():
+    for c in fold(text):
+        if c == "\n":
+            out.append(13)
+            continue
         try:
-            out.append(c.encode("mac_roman")[0])
+            k = c.encode("mac_roman")[0]
         except UnicodeEncodeError:
             out.append(0x10000 + ord(c))
+            continue
+        out.append(k - 256 if k >= 128 else k)
     return tuple(out)
 
 
 def search_fold(text, international=False):
     """text as find compares it, and where each of its characters came from.
-    find pays no attention to case or diacritical marks (apple Cømpüter is
-    aPPle cOmputer); with international it keeps the marks and the
-    diphthongs (Script Language Guide, find; HyperTalk Reference)."""
-    out, where = [], []
-    for k, c in enumerate(str(text)):
-        f = c.lower() if international else _BASE.get(c) or c.lower()
-        out.append(f)
-        where.extend([k] * len(f))
-    return "".join(out), where
+    find pays no attention to case or diacritical marks, like = (apple
+    Cømpüter is aPPle cOmputer, Æ is an a); with international it looks
+    for the exact characters, case and marks included. Measured in
+    HyperCard 2.2."""
+    t = str(text) if international else fold(text)
+    return t, list(range(len(t)))

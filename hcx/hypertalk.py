@@ -368,25 +368,35 @@ class Script:
 # Values
 # ---------------------------------------------------------------------------
 
+# A number as HyperCard reads one: digits with a decimal point or not, a minus
+# sign before them (spaces may follow it), spaces and returns around it; no
+# plus sign, exponent, tab or thousands separator ("1e1", "+5" and "5" & tab
+# are text). INF and NAN are what HyperCard shows for the results that have
+# no value.
+_NUM_RE = re.compile(r"[ \r\n]*(-)?[ \r\n]*(\d+\.?\d*|\.\d+)[ \r\n]*\Z")
+_NUM_SPECIAL = {"INF": float("inf"), "-INF": float("-inf"), "NAN": float("nan"), "-NAN": float("nan")}
+
+
+def _parse_num(s):
+    s = str(s)
+    m = _NUM_RE.match(s)
+    if m:
+        digits = (m.group(1) or "") + m.group(2)
+        return float(digits) if "." in digits else int(digits)
+    return _NUM_SPECIAL.get(s.strip(" \r\n"))
+
+
 def is_number(s):
-    try:
-        float(str(s).strip())
-        return str(s).strip() != ""
-    except ValueError:
-        return False
+    return _parse_num(s) is not None
 
 
 def to_num(s):
-    s = str(s).strip()
-    if s == "":
-        return 0
-    try:
-        return int(s)
-    except ValueError:
-        try:
-            return float(s)
-        except ValueError:
-            raise HTError("Expected a number here, got “%s”" % s)
+    v = _parse_num(s)
+    if v is None:
+        if str(s).strip(" \r\n") == "":
+            return 0
+        raise HTError("Expected a number here, got “%s”" % str(s).strip())
+    return v
 
 
 def _finite(x, f):
@@ -1961,9 +1971,9 @@ class Interp:
             # HyperCard puts lines that are not numbers before the numbers.
             order.sort(key=lambda k: (1, to_num(keys[k])) if is_number(keys[k]) else (0, 0), reverse=desc)
         else:
-            # text: the Mac's character classes, without case or accents
-            # ("apple" = "APPLE" = "äpplé"); international: IUMagString
-            sk = intlsort.sort_key if intl else intlsort.primary_key
+            # text: without case or accents ("apple" = "APPLE" = "äpplé"), in
+            # Mac Roman's order; international: IUMagString
+            sk = intlsort.sort_key if intl else intlsort.text_key
             order.sort(key=lambda k: sk(keys[k]), reverse=desc)
         parts = [parts[k] for k in order]
         self.put_into(ref, sep.join(parts) + (sep if trail else ""))
@@ -2032,7 +2042,7 @@ class Interp:
                     return (1, _parse_date(v))
                 except Exception:  # noqa: BLE001
                     return (0, 0)
-            return intlsort.sort_key(v) if intl else intlsort.primary_key(v)
+            return intlsort.sort_key(v) if intl else intlsort.text_key(v)
         order = sorted(slots, key=key, reverse=desc)
         cards = list(st.cards)
         for slot, src in zip(slots, order):
@@ -2327,15 +2337,15 @@ class Parser:
             if is_number(a) and is_number(c):
                 x, y = to_num(a), to_num(c)
             else:
-                x, y = intlsort.lexical_key(a), intlsort.lexical_key(c)
+                x, y = intlsort.sort_key(a), intlsort.sort_key(c)
             r = {"<": x < y, ">": x > y, "<=": x <= y, "≤": x <= y, ">=": x >= y, "≥": x >= y}[op]
             return b(r)
         if op == "contains":
-            return b(str(c).lower() in str(a).lower())
+            return b(_contains(a, c))
         if op == "is in":
-            return b(str(a).lower() in str(c).lower())
+            return b(_contains(c, a))
         if op == "is not in":
-            return b(str(a).lower() not in str(c).lower())
+            return b(not _contains(c, a))
         if op in ("is within", "is not within"):
             try:
                 x, y = [to_num(v) for v in a.split(",")[:2]]
@@ -2640,10 +2650,15 @@ class Parser:
         return parse_ref(it, v)
     def _looks_like_object(self):
         w = self.peek_low()
+        if w == "the" and self.peek_low(1) in ORDINALS:
+            w = self.peek_low(1)
+            nxt = self.peek_low(2)
+        else:
+            nxt = self.peek_low(1)
         return w in OBJ_WORDS or w in ("me", "target", "menu", "menuitem", "window") or \
-            (w == "this" and self.peek_low(1) in OBJ_WORDS) or \
-            (w in ORDINALS and self.peek_low(1) in OBJ_WORDS) or \
-            (w == "the" and self.peek_low(1) in ("target",) + tuple(OBJ_WORDS))
+            (w == "this" and nxt in OBJ_WORDS) or \
+            (w in ORDINALS and (nxt in OBJ_WORDS or nxt == "menuitem")) or \
+            (w == "the" and nxt in ("target",) + tuple(OBJ_WORDS))
 
     def unary_of(self):
         # the argument of "the f of x": a factor, but chunks extend ("the length of line 2 of x")
@@ -3150,6 +3165,10 @@ class Parser:
                 t.low not in OBJ_WORDS:
             self.i += 2
             return self.call_function(t.val, self.paren_args())
+        # a field names the object with its text: `bkgnd btn field katalogdel`
+        if t.low in ("field", "fld") or (t.low in LAYER_WORDS and self.peek_low(1) in ("field", "fld")):
+            o = self.object_ref(stop)
+            return self.it.value_of(o) if o is not None else ""
         # word: variable or bare name
         self.i += 1
         if t.low == "the":
@@ -3274,16 +3293,20 @@ def _pick(items, spec):
 
 
 def _eq(a, c):
+    """HyperTalk's =: numbers by value, text without regard to case or
+    diacritical marks but character for character, spaces and returns
+    included ("a " is not "a")."""
     if is_number(a) and is_number(c):
         return to_num(a) == to_num(c)
-    # surrounding spaces don't count, but a return is a real character:
-    # `repeat until char n of it is not return` must stop at the end of the text
-    # (but empty is not equal to a space: `repeat while char 1 of x is space` must end)
-    a, c = str(a).lower(), str(c).lower()
-    if a == c:
-        return True
-    sa, sc = a.strip(" \t"), c.strip(" \t")
-    return sa == sc and sa != ""
+    a, c = str(a), str(c)
+    return a == c or (len(a) == len(c) and intlsort.fold(a) == intlsort.fold(c))
+
+
+def _contains(whole, part):
+    """HyperTalk's contains: without regard to case or diacritical marks; the
+    empty string is in nothing."""
+    part = str(part)
+    return part != "" and intlsort.fold(part) in intlsort.fold(whole)
 
 
 def _is_type(v, typ):
@@ -3392,10 +3415,37 @@ def _nums(a):
 
 
 def _offset(it, a):
-    if len(a) < 2:
+    if len(a) < 2 or str(a[0]) == "":
         return "0"
-    k = str(a[1]).lower().find(str(a[0]).lower())
+    k = intlsort.fold(a[1]).find(intlsort.fold(a[0]))
     return str(k + 1)
+
+
+def _chartonum(it, a):
+    """The character's code in Mac Roman, like HyperCard's (é is 142)."""
+    if not a or not str(a[0]):
+        return "0"
+    c = str(a[0])[0]
+    if c == "\n":                       # HCX keeps a return as a newline
+        return "13"
+    try:
+        return str(c.encode("mac_roman")[0])
+    except UnicodeEncodeError:
+        return str(ord(c))
+
+
+def _numtochar(it, a):
+    """The Mac Roman character with that code: 1 to 255."""
+    if not a:
+        return ""
+    n = to_num(a[0])
+    if not float(n).is_integer():
+        raise HTError("Expected integer here.")
+    if not 1 <= n <= 255:
+        raise HTError("Expected a number between 1 and 255 here.")
+    if n == 13:
+        return "\n"
+    return bytes([int(n)]).decode("mac_roman")
 
 
 def _value(it, a):
@@ -3437,8 +3487,8 @@ _BUILTIN = {
     "ln1": lambda it, a: fmt_num(math.log1p(to_num(a[0]))),
     "annuity": lambda it, a: fmt_num(_annuity(to_num(a[0]), to_num(a[1]))) if len(a) > 1 else "0",
     "compound": lambda it, a: fmt_num((1 + to_num(a[0])) ** to_num(a[1])) if len(a) > 1 else "0",
-    "chartonum": lambda it, a: str(ord(a[0][0])) if a and a[0] else "0",
-    "numtochar": lambda it, a: chr(int(to_num(a[0]))) if a else "",
+    "chartonum": _chartonum,
+    "numtochar": _numtochar,
     "value": _value,
     "date": lambda it, a: time.strftime("%-m/%-d/%y"),
     "time": lambda it, a: time.strftime("%-I:%M %p"),
