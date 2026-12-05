@@ -3277,13 +3277,14 @@ def _is_volume(path):
     return os.path.dirname(os.path.realpath(path)) == os.path.realpath(files_root())
 
 
-def _mac_date(t, form):
-    """A file date as the Mac's International Utilities print it (US)."""
-    import time
-    lt = time.localtime(t)
+def _mac_date(t, form, seconds=True):
+    """A file date (Unix seconds) as the Mac's International Utilities
+    print it (US): "1/2/3", "9:05:07 AM"."""
+    from . import macintl
+    f = macintl.fields(macintl.from_unix(t))
     if form == "date":
-        return time.strftime("%-m/%-d/%y", lt)
-    return time.strftime("%-I:%M:%S %p", lt)
+        return macintl.date_string(f)
+    return macintl.time_string(f, seconds)
 
 
 _RINALDI_ERR = {"nsv": "Volume not found", "dirnf": "Folder not found", "fnf": "File not found",
@@ -4021,7 +4022,15 @@ def get_dir(it, a):
             t = (int(hm[0]), int(hm[1]) if hm[1].strip().isdigit() else 0)
             filters.append((key, op, t))
             continue
-        try:        # dates (b, e, m) and times (x, y, z)
+        if v18 and key in "em":     # 1.8 reads "m/d/y" itself, years 0-99 in the 1900s
+            import re
+            md = re.fullmatch(r"(\d+)\D(\d+)\D(\d+)", val.strip())
+            if not md or not 1 <= int(md.group(1)) <= 12:
+                return "Error : Not a valid date"
+            mo, d, y = (int(x) for x in md.groups())
+            filters.append((key, op, time.mktime((y + 1900 if y < 100 else y, mo, d, 0, 0, 0, 0, 0, -1))))
+            continue
+        try:        # dates (b, e, m) and times (x, y, z): the Script Manager's reading
             t = ht._parse_date(val)
         except ValueError:
             return "Error : Not a valid %s" % ("time" if key in "xyz" else "date")
@@ -4095,7 +4104,15 @@ def get_dir(it, a):
                 ok = _num_test(op, (lt.tm_hour, lt.tm_min), want)
             else:
                 stamp = rec["mtime"] if key in "emxy" else -2082844800 + time.timezone
-                if key in "bem":
+                if key in "bem" and v18 and op not in ("=", "≠"):
+                    # 1.8 orders the days' seconds as signed 32-bit numbers:
+                    # anything before 1972 comes after today
+                    def day(u):
+                        from . import macintl
+                        d = macintl.from_unix(u) // 86400 * 86400 & 0xFFFFFFFF
+                        return d - (1 << 32) if d >= 1 << 31 else d
+                    have, want2 = day(stamp), day(want)
+                elif key in "bem":
                     lt, wt = time.localtime(stamp), time.localtime(want)
                     have, want2 = (lt.tm_year, lt.tm_yday), (wt.tm_year, wt.tm_yday)
                 else:
@@ -4132,11 +4149,11 @@ def get_dir(it, a):
             return str(rec[ch])
         stamp = rec["mtime"] if ch in "emxy" else None
         if ch in "bem":
-            return _mac_date(stamp, "date") if stamp is not None else "1/1/04"
-        secs = ":%S" if ver >= (3, 4) else ""
+            return _mac_date(stamp, "date") if stamp is not None else "1/1/4"
+        secs = ver >= (3, 4)
         if stamp is None:
             return "12:00%s AM" % (":00" if secs else "")
-        return time.strftime("%-I:%M" + secs + " %p", time.localtime(stamp))
+        return _mac_date(stamp, "time", secs)
 
     out = []
 

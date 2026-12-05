@@ -10,7 +10,10 @@ user opens a Mac disk image that has fonts, HCX offers to copy them into
   glyphs are made of the strike's pixels, one font per family and size
   ("HCX Geneva 12"), with the Mac's exact character widths;
 * TrueType fonts in the suitcases ('sfnt' resources) are saved as .ttf and
-  used for the sizes that have no bitmap.
+  used for the sizes that have no bitmap;
+* KanjiTalk's kanji fonts ('fbit' files: Osaka, Kyoto, Saimincho...) add
+  their two-byte characters to the strike of the same family and size, so
+  Japanese stacks are drawn with the Mac's own bitmaps.
 
 The fonts are registered with fontconfig for this process only."""
 
@@ -94,6 +97,85 @@ def _glyph(strike, k):
     return width, strike["kern_max"] + off, rows
 
 
+# -- KanjiTalk's two-byte bitmap fonts ('fbit') -----------------------------------------------------
+#
+# Read from the KanjiTalk 6 Toolkit's DiskFdef sample (DiskFDEF.p). An 'fbit'
+# resource starts with the font's header: +10 the fdef that reads it, +16 the
+# FOND id of its family, +26 the width (characters are width x width dots,
+# one bit each, packed row after row with no padding, rounded up to bytes),
+# +32/+34 the first and last Shift-JIS code. Characters are numbered as
+# KanjiTalk does (188 to a lead byte, see sjis_index) and listed by runs of
+# (first index, last index, count). With fdef 7 the runs are at +100 and the
+# bitmaps in the file's data fork from offset +52; with fdef 0 the runs are at
+# +36 and the bitmaps follow them in the resource.
+
+# Japanese fonts (FOND ids 16384-16895) whose family isn't on the disk
+KANJI_FAMILIES = {16384: "Osaka", 16385: "Kyoto", 16433: "等幅ゴシック", 16435: "等幅明朝",
+                  16640: "中ゴシック体", 16641: "細明朝体"}
+
+
+def is_japanese_font(fid):
+    return 16384 <= fid < 16896
+
+
+def sjis_char(code):
+    """The character of a two-byte Shift-JIS code, read as HCX reads the
+    text of Japanese stacks, or None."""
+    from . import macjapanese
+    ch = macjapanese.char(code)
+    return ch if ch is not None and len(ch) == 1 else None
+
+
+def sjis_index(code):
+    hi, lo = code >> 8, code & 0xFF
+    if hi >= 224:
+        hi -= 64
+    if lo >= 127:
+        lo -= 1
+    return (hi - 129) * 188 + lo - 64
+
+
+def parse_fbit(res, data_fork):
+    """A KanjiTalk 'fbit' as {"font", "width", "chars": {code: rows}}, or None."""
+    if len(res) < 38:
+        return None
+    defid, font = struct.unpack_from(">hh", res, 10)[0], struct.unpack_from(">h", res, 16)[0]
+    w = struct.unpack_from(">h", res, 26)[0]
+    first, last = struct.unpack_from(">HH", res, 32)
+    if not 4 <= w <= 96:
+        return None
+    if defid == 0:
+        runs_at, src = 36, res
+    elif defid == 7 and len(res) >= 102:
+        runs_at, src = 100, data_fork
+    else:
+        return None
+    n = struct.unpack_from(">h", res, runs_at)[0]
+    if not 0 < n < 2000 or runs_at + 2 + 6 * n > len(res):
+        return None
+    runs = [struct.unpack_from(">hhh", res, runs_at + 2 + 6 * k) for k in range(n)]
+    base = runs_at + 2 + 6 * n if defid == 0 else struct.unpack_from(">I", res, 52)[0]
+    size = (w * w + 7) // 8
+    chars = {}
+    for code in range(first, last + 1):
+        lo = code & 0xFF
+        if lo < 0x40 or lo == 0x7F or lo > 0xFC:
+            continue
+        i, total = sjis_index(code), 0
+        for s, e, cnt in runs:
+            if i < s:
+                break
+            if i <= e:
+                o = base + size * (total + i - s)
+                b = src[o:o + size]
+                if len(b) == size:
+                    bits, nb = int.from_bytes(b, "big"), size * 8
+                    chars[code] = [[(bits >> (nb - 1 - (y * w + x))) & 1 for x in range(w)] for y in range(w)]
+                break
+            total += cnt
+    return {"font": font, "width": w, "chars": chars}
+
+
 # -- building a TrueType font from a strike --------------------------------------------------------
 
 def _checksum(b):
@@ -115,7 +197,13 @@ def _name_table(family, style, ps):
 def _cmap_table(mapping):
     """Format 4 cmap for {unicode: glyph id}."""
     codes = sorted(c for c in mapping if c < 0xFFFF)
-    segs = [(c, c, mapping[c]) for c in codes] + [(0xFFFF, 0xFFFF, 0)]
+    segs = []
+    for c in codes:
+        if segs and segs[-1][1] == c - 1 and mapping[c] - c == segs[-1][2] - segs[-1][0]:
+            segs[-1] = (segs[-1][0], c, segs[-1][2])
+        else:
+            segs.append((c, c, mapping[c]))
+    segs.append((0xFFFF, 0xFFFF, 0))
     n = len(segs)
     ends = b"".join(struct.pack(">H", e) for _s, e, _g in segs)
     starts = b"".join(struct.pack(">H", s) for s, _e, _g in segs)
@@ -128,10 +216,19 @@ def _cmap_table(mapping):
     return struct.pack(">HHHHI", 0, 1, 3, 1, 12) + sub
 
 
-def build_ttf(strike, family, size, bold=False, italic=False):
-    """A TrueType font whose glyphs are the strike's pixels (PIXEL units each)."""
-    U = PIXEL
+def build_ttf(strike, family, size, bold=False, italic=False, japanese=False, kanji=None, metrics=None):
+    """A TrueType font whose glyphs are the strike's pixels (PIXEL units each).
+    A Japanese font's single bytes are Shift-JIS (half-width katakana).
+    Without a strike, a font of KanjiTalk's two-byte characters (kanji:
+    {code: rows}, square), as tall as the strike metrics, when given."""
+    U = PIXEL if kanji is None else 8         # small units: one-byte coordinates
     upem = max(16, min(16384, size * U))
+    if strike is None:
+        w = len(next(iter(kanji.values())))
+        asc, desc = (metrics["ascent"], metrics["descent"]) if metrics else (w - w // 6, w // 6)
+        strike = {"ascent": asc, "descent": desc, "leading": metrics["leading"] if metrics else 0,
+                  "rect_h": w, "first": 0, "last": -1, "ow": [0xFFFF], "loc": [0, 0], "row_bytes": 0,
+                  "img": b"", "kern_max": 0}
     asc = strike["ascent"]
     glyphs = []           # (advance, contours, xmin, ymin, xmax, ymax)
     cmap = {}
@@ -139,10 +236,12 @@ def build_ttf(strike, family, size, bold=False, italic=False):
     n = strike["last"] - first + 1
 
     def outline(g):
+        """The glyph's pixels as rectangles: runs of a row, each grown down
+        over the rows below that have the same run."""
         adv, x0, rows = g
-        contours = []
-        for y, row in enumerate(rows):
-            x = 0
+        rects, open_ = [], {}           # (start, end) -> [top row, bottom row]
+        for y, row in enumerate(list(rows) + [[]]):
+            runs, x = set(), 0
             while x < len(row):
                 if not row[x]:
                     x += 1
@@ -150,9 +249,20 @@ def build_ttf(strike, family, size, bold=False, italic=False):
                 s = x
                 while x < len(row) and row[x]:
                     x += 1
-                left, right = (x0 + s) * U, (x0 + x) * U
-                top, bottom = (asc - y) * U, (asc - y - 1) * U
-                contours.append([(left, bottom), (left, top), (right, top), (right, bottom)])
+                runs.add((s, x))
+            for run in list(open_):
+                if run not in runs:
+                    rects.append((run, open_.pop(run)))
+            for run in runs:
+                if run in open_:
+                    open_[run][1] = y
+                else:
+                    open_[run] = [y, y]
+        contours = []
+        for (s, x), (y0, y1) in sorted(rects, key=lambda r: (r[1][0], r[0][0])):
+            left, right = (x0 + s) * U, (x0 + x) * U
+            top, bottom = (asc - y0) * U, (asc - y1 - 1) * U
+            contours.append([(left, bottom), (left, top), (right, top), (right, bottom)])
         if contours:
             xs = [p[0] for c in contours for p in c]
             ys = [p[1] for c in contours for p in c]
@@ -168,14 +278,23 @@ def build_ttf(strike, family, size, bold=False, italic=False):
         code = first + k
         if code < 32:
             continue
-        try:
+        if japanese:
+            from . import macjapanese
+            ch = macjapanese.char(code) or ""
+        else:
             ch = bytes((code,)).decode("mac_roman")
-        except UnicodeDecodeError:
+        if len(ch) != 1 or ord(ch) in cmap:
             continue
         cmap[ord(ch)] = len(glyphs)
         if code == 0xCA:                         # option-space is a non-breaking space
             cmap.setdefault(0x20, len(glyphs))
         glyphs.append(outline(g))
+    for code, rows in sorted((kanji or {}).items()):
+        ch = sjis_char(code)
+        if ch is None or ord(ch) in cmap or ord(ch) >= 0xFFFF:
+            continue
+        cmap[ord(ch)] = len(glyphs)
+        glyphs.append(outline((len(rows[0]), 0, rows)))
     if 0x20 not in cmap:
         cmap[0x20] = len(glyphs)
         glyphs.append((size * U // 3, [], 0, 0, 0, 0))
@@ -190,14 +309,21 @@ def build_ttf(strike, family, size, bold=False, italic=False):
                 ends.append(len(pts) - 1)
             g = struct.pack(">hhhhh", len(contours), xmin, ymin, xmax, ymax)
             g += b"".join(struct.pack(">H", e) for e in ends) + b"\0\0"
-            g += b"\x01" * len(pts)
             px = py = 0
-            xs, ys = b"", b""
+            fl, xs, ys = bytearray(), bytearray(), bytearray()
             for x, y in pts:
-                xs += struct.pack(">h", x - px)
-                ys += struct.pack(">h", y - py)
+                f = 1                                   # on curve
+                for d, short, same, out in ((x - px, 2, 16, xs), (y - py, 4, 32, ys)):
+                    if d == 0:
+                        f |= same
+                    elif -256 < d < 256:
+                        f |= short | (same if d > 0 else 0)
+                        out.append(abs(d))
+                    else:
+                        out += struct.pack(">h", d)
+                fl.append(f)
                 px, py = x, y
-            g += xs + ys
+            g += bytes(fl) + bytes(xs) + bytes(ys)
             g += b"\0" * (-len(g) % 4)
             glyf += g
             max_pts = max(max_pts, len(pts))
@@ -224,12 +350,15 @@ def build_ttf(strike, family, size, bold=False, italic=False):
     os2 = struct.pack(">HhHHHhhhhhhhhhhh", 4, adv_max // 2, 700 if bold else 400, 5, 0,
                       upem // 2, upem // 2, 0, 0, upem // 2, upem // 2, 0, upem // 2, upem // 20, upem // 4, 0)
     os2 += b"\0" * 10                             # PANOSE
-    os2 += struct.pack(">IIII", 1, 0, 0, 0)       # Unicode ranges: Basic Latin
+    if kanji:   # Basic Latin, Hiragana, Katakana, CJK; codepage JIS
+        os2 += struct.pack(">IIII", 1, (1 << 17) | (1 << 18) | (1 << 27), 0, 0)
+    else:
+        os2 += struct.pack(">IIII", 1, 0, 0, 0)   # Unicode ranges: Basic Latin
     os2 += b"HCX "
     codes = [c for c in cmap if c < 0xFFFF]
     os2 += struct.pack(">HHH", fs_sel, min(codes), max(codes))
     os2 += struct.pack(">hhhHH", ascender, descender, gap, ascender, -descender)
-    os2 += struct.pack(">II", 1, 0)
+    os2 += struct.pack(">II", 1 | ((1 << 17) if kanji else 0), 0)
     os2 += struct.pack(">hhHHH", strike["rect_h"] * U // 2, ascender, 0, 0x20, 0)
     post = struct.pack(">IIhhIIIII", 0x30000, 0, -U, U, 0, 0, 0, 0, 0)
     tables = {"OS/2": os2, "cmap": _cmap_table(cmap), "glyf": glyf, "head": head, "hhea": hhea,
@@ -265,20 +394,33 @@ def _clean(name):
 def collect(files):
     """The fonts in a list of MacFile: {"strikes": [(family, size, style, data)],
     "sfnt": [(family, style, data)]} from FOND/NFNT/FONT/sfnt resources."""
-    strikes, sfnts = [], []
+    strikes, sfnts, fbits = [], [], []
+    families = dict(KANJI_FAMILIES)
     seen = set()
     for f in files:
-        if not f.rsrc or f.type not in (b"FFIL", b"zsys", b"FKEY", b"tfil", b"ffil", b"suit"):
+        if f.rsrc and f.type == b"fbit":
+            for t, rid, _name, data in parse_resource_fork(f.rsrc):
+                if t == "fbit":
+                    fbits.append((data, f.data))
+            continue
+        if not f.rsrc or f.type not in (b"FFIL", b"zsys", b"ZSYS", b"FKEY", b"tfil", b"ffil", b"suit"):
             continue
         res = parse_resource_fork(f.rsrc)
         by = {}
         for t, rid, name, data in res:
+            if t == "FOND" and is_japanese_font(rid) and name:
+                try:
+                    from . import macjapanese
+                    name = macjapanese.decode(name.encode("mac_roman"))
+                except UnicodeError:
+                    pass
             by.setdefault(t, {})[rid] = (name, data)
         fonds = by.get("FOND", {})
         used = set()
         for fid, (fname, fdata) in fonds.items():
             if not fname:
                 continue
+            families[fid] = fname
             _n, assoc = parse_fond(fdata)
             for size, style, rid in assoc:
                 if size == 0:
@@ -291,7 +433,7 @@ def collect(files):
                 if src is None or (fname.lower(), size, style) in seen:
                     continue
                 seen.add((fname.lower(), size, style))
-                strikes.append((fname, size, style, src[1]))
+                strikes.append((fname, size, style, src[1], is_japanese_font(fid)))
                 used.add(rid)
         # old FONT resources without a FOND: id = family * 128 + size, name on the size-0 entry
         fams = {rid >> 7: name for rid, (name, _d) in by.get("FONT", {}).items() if rid & 0x7F == 0 and name}
@@ -300,8 +442,15 @@ def collect(files):
             fam = fams.get(rid >> 7)
             if size and fam and rid not in used and (fam.lower(), size, 0) not in seen:
                 seen.add((fam.lower(), size, 0))
-                strikes.append((fam, size, 0, data))
-    return {"strikes": strikes, "sfnt": sfnts}
+                strikes.append((fam, size, 0, data, False))
+    # KanjiTalk's two-byte fonts: the fbits of each family and size
+    kanji = {}
+    for res, data_fork in fbits:
+        if len(res) >= 28:
+            fam = families.get(struct.unpack_from(">h", res, 16)[0])
+            if fam:
+                kanji.setdefault((fam, struct.unpack_from(">h", res, 26)[0]), []).append((res, data_fork))
+    return {"strikes": strikes, "sfnt": sfnts, "kanji": kanji}
 
 
 def importable(files):
@@ -309,8 +458,11 @@ def importable(files):
     have = installed()
     c = collect(files)
     out = []
-    for fam, size, style, _d in c["strikes"]:
-        if style in (0, 1) and (fam.lower(), size, style) not in have["strikes"] and fam not in out:
+    for fam, size, style, _d, _j in c["strikes"]:
+        if style in (0, 1) and (_clean(fam).lower(), size, style) not in have["strikes"] and fam not in out:
+            out.append(fam)
+    for fam, size in c["kanji"]:
+        if (_clean(fam).lower(), size) not in have["kanji"] and fam not in out:
             out.append(fam)
     for fam, style, _d in c["sfnt"]:
         if (fam.lower(), style) not in have["sfnt"] and fam not in out:
@@ -319,13 +471,15 @@ def importable(files):
     return sorted(out, key=lambda f: (first.index(f) if f in first else len(first), f))
 
 
-def import_fonts(files):
-    """Write the fonts found in files to fonts_dir(). Returns the number of font files written."""
+def import_fonts(files, register_now=True):
+    """Write the fonts found in files to fonts_dir(). Returns the number of
+    font files written. Without register_now (from another thread), the
+    caller calls register() afterwards."""
     d = fonts_dir()
     os.makedirs(d, exist_ok=True)
     c = collect(files)
     count = 0
-    for fam, size, style, data in c["strikes"]:
+    for fam, size, style, data, jp in c["strikes"]:
         if style not in (0, 1, 2, 3):
             continue
         strike = parse_strike(data)
@@ -334,11 +488,29 @@ def import_fonts(files):
         bold, italic = bool(style & 1), bool(style & 2)
         family = "HCX %s %d" % (fam, size)
         try:
-            ttf = build_ttf(strike, family, size, bold, italic)
+            ttf = build_ttf(strike, family, size, bold, italic, japanese=jp)
         except (struct.error, ValueError, IndexError):
             continue
         name = "%s-%d-%d.ttf" % (_clean(fam), size, style)
         with open(os.path.join(d, name), "wb") as fh:
+            fh.write(ttf)
+        count += 1
+    # the two-byte characters are a font of their own, drawn after the strike's
+    for (fam, size), fbits in c["kanji"].items():
+        chars = {}
+        for res, data_fork in fbits:
+            fb = parse_fbit(res, data_fork)
+            if fb:
+                chars.update(fb["chars"])
+        if not chars:
+            continue
+        same = [parse_strike(data) for f, sz, st, data, _j in c["strikes"] if f == fam and sz == size and st == 0]
+        metrics = same[0] if same and same[0] else None
+        try:
+            ttf = build_ttf(None, "HCX %s Kanji %d" % (_clean(fam), size), size, kanji=chars, metrics=metrics)
+        except (struct.error, ValueError, IndexError):
+            continue
+        with open(os.path.join(d, "%s-kanji-%d.ttf" % (_clean(fam), size)), "wb") as fh:
             fh.write(ttf)
         count += 1
     for fam, style, data in c["sfnt"]:
@@ -349,7 +521,8 @@ def import_fonts(files):
             fh.write(data)
         count += 1
     _INSTALLED.clear()
-    register()
+    if register_now:
+        register()
     return count
 
 
@@ -360,12 +533,16 @@ def installed():
     """{"strikes": {(family lower, size, style)}, "sfnt": {(family lower, style)}} of imported fonts."""
     if _INSTALLED:
         return _INSTALLED
-    strikes, sfnt = set(), set()
+    strikes, sfnt, kanji = set(), set(), set()
     try:
         names = os.listdir(fonts_dir())
     except OSError:
         names = []
     for n in names:
+        m = re.match(r"(.+)-kanji-(\d+)\.ttf$", n)
+        if m:
+            kanji.add((m.group(1).lower(), int(m.group(2))))
+            continue
         m = re.match(r"(.+)-tt-(\d+)\.ttf$", n)
         if m:
             sfnt.add((m.group(1).lower(), int(m.group(2))))
@@ -373,7 +550,7 @@ def installed():
         m = re.match(r"(.+)-(\d+)-(\d+)\.ttf$", n)
         if m:
             strikes.add((m.group(1).lower(), int(m.group(2)), int(m.group(3))))
-    _INSTALLED.update(strikes=strikes, sfnt=sfnt)
+    _INSTALLED.update(strikes=strikes, sfnt=sfnt, kanji=kanji)
     return _INSTALLED
 
 
@@ -389,6 +566,24 @@ def family_for(mac_name, size):
     if (low, 0) in have["sfnt"]:
         return mac_name
     return None
+
+
+def kanji_family(mac_name, size):
+    """The font with KanjiTalk's two-byte characters to draw Japanese text in
+    mac_name at size with: the family's own (Saimincho, Chu Gothic...), else
+    Osaka's, as KanjiTalk does, at the nearest size. None when the user has
+    no kanji font."""
+    have = installed()["kanji"]
+    if not have:
+        return None
+    by = {}
+    for fam, sz in have:
+        by.setdefault(fam, []).append(sz)
+    low = _clean(mac_name or "").lower()
+    fam = low if low in by else "osaka" if "osaka" in by else sorted(by)[0]
+    sizes = sorted(by[fam])
+    sz = min(sizes, key=lambda s: (abs(s - size), s > size))
+    return "HCX %s Kanji %d" % (fam, sz)      # fontconfig ignores case
 
 
 _REGISTERED = set()

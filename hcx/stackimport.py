@@ -11,7 +11,7 @@ import re
 import struct
 import sys
 
-from . import addcolor, macfiles, resources, woba
+from . import addcolor, macfiles, macjapanese, resources, woba
 from .model import Content, Layer, Part, Stack, TEXT_STYLES, write_xml
 
 IMPORTER_VERSION = "2"
@@ -114,6 +114,30 @@ def decrypt_stak_header(stak):
 # Block table
 # ---------------------------------------------------------------------------
 
+_TEXT_RUN = re.compile(rb"[\x20-\x7e\r\x80-\xfc]{6,}")
+
+
+def japanese_evidence(raw):
+    """(kana, latin): Shift-JIS hiragana/katakana in the text runs of raw,
+    and high bytes between two lowercase ASCII letters."""
+    kana = latin = 0
+    for m in _TEXT_RUN.finditer(raw):
+        b = m.group()
+        i, n = 0, len(b)
+        while i < n - 1:
+            c, d = b[i], b[i + 1]
+            if (0x81 <= c <= 0x9F or 0xE0 <= c <= 0xFC) and 0x40 <= d <= 0xFC and d != 0x7F:
+                if c == 0x82 and 0x9F <= d <= 0xF1 or c == 0x83 and 0x40 <= d <= 0x96:
+                    kana += 1
+                i += 2
+                continue
+            i += 1
+        for j in range(1, n - 1):
+            if b[j] >= 0x80 and 0x61 <= b[j - 1] <= 0x7A and 0x61 <= b[j + 1] <= 0x7A:
+                latin += 1
+    return kana, latin
+
+
 def scan_blocks(data):
     """Map (type, id) -> block bytes, walking the data fork block by block."""
     blocks = {}
@@ -185,6 +209,8 @@ class StackImporter:
     # -- text ------------------------------------------------------------
     def _decode(self, raw):
         enc = self.stack.encoding
+        if enc == "shift_jis":      # KanjiTalk's Shift-JIS, Apple's table
+            return macjapanese.decode(raw)
         try:
             return raw.decode(enc)
         except UnicodeDecodeError:
@@ -200,23 +226,19 @@ class StackImporter:
         s = self._decode(raw).replace("\r\n", "\r").replace("\x00", "")
         return s.replace("\n", "\u2028").replace("\r", "\n")
 
-    def detect_encoding(self, raw_names, font_ids):
+    def detect_encoding(self, raw_names, font_ids, text=b""):
+        """Shift-JIS when the stack uses a Japanese font (ids 16384-16895,
+        Osaka) or its text reads as Japanese: kana in Shift-JIS are two high
+        bytes, which accented letters of a Western language almost never
+        make, while those sit between two ASCII letters ("Téléphone")."""
         if self.encoding_opt in ("mac_roman", "shift_jis"):
             return self.encoding_opt
         if any(16384 <= f <= 16895 for f in font_ids):
             return "shift_jis"
-        joined = b" ".join(raw_names)
-        if b"Osaka" in joined:
+        if b"Osaka" in b" ".join(raw_names):
             return "shift_jis"
-        for n in raw_names:
-            if any(c >= 0x80 for c in n):
-                try:
-                    s = n.decode("shift_jis")
-                    if any("぀" <= ch <= "ヿ" or "一" <= ch <= "鿿" for ch in s):
-                        return "shift_jis"
-                except UnicodeDecodeError:
-                    pass
-        return "mac_roman"
+        kana, latin = japanese_evidence(b"\0".join(list(raw_names) + [text]))
+        return "shift_jis" if kana >= 8 and kana >= 2 * latin else "mac_roman"
 
     # -- main -----------------------------------------------------------
     def run(self):
@@ -309,7 +331,8 @@ class StackImporter:
                     used_fonts.append(font)
                 o += 0x18
         script_raw = cstr(stak, 0x600)[0] if stak_size > 0x600 else b""
-        st.encoding = self.detect_encoding(raw_font_names + [script_raw[:2000]], used_fonts)
+        text = b"\0".join(b[12:] for (t, _i), b in blocks.items() if t in ("CARD", "BKGD"))
+        st.encoding = self.detect_encoding(raw_font_names + [script_raw], used_fonts, text)
         resources.ENCODING[0] = st.encoding
         st.fonts = {fid: self.text(raw) for fid, raw in raw_fonts.items()}
         st.script = self.script_text(script_raw)

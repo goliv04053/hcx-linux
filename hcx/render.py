@@ -171,12 +171,21 @@ class Renderer:
 
     # -- text ----------------------------------------------------------------
     def font_name(self, fid):
+        if fid in (0, 1) and getattr(self.stack, "encoding", "") == "shift_jis":
+            return "Osaka"      # KanjiTalk's system and application font
         return self.stack.fonts.get(fid) or MAC_FONT_IDS.get(fid, "Geneva")
 
     def font_desc(self, fid, size, styles):
         name = self.font_name(fid)
         fd = Pango.FontDescription.new()
         fam = linux_family(name, size)
+        if getattr(self.stack, "encoding", "") == "shift_jis":
+            # KanjiTalk draws the two-byte characters with the family's kanji
+            # font, or Osaka's
+            from . import macfonts
+            kanji = macfonts.kanji_family(name, size)
+            if kanji:
+                fam = fam + "," + kanji
         fd.set_family(fam)
         fd.set_absolute_size(max(1, size) * Pango.SCALE)
         real = fam.lower().startswith("hcx ") or fam.lower() == name.lower()
