@@ -2479,12 +2479,13 @@ def _pack6(tb, op):
             m.pop32()
         out = m.pop32()
         form = m.pop16() >> 8
-        t = time.gmtime(m.pop32() - MAC_EPOCH)
+        from hcx import macintl
+        t = macintl.fields(m.pop32())
         if sel in (0, 14):
-            fmt = ("%-m/%-d/%y", "%A, %B %-d, %Y", "%a, %b %-d, %Y")[min(form, 2)]
+            s = macintl.date_string(t, ("short", "long", "abbrev")[min(form, 2)])
         else:
-            fmt = "%-I:%M:%S %p" if form else "%-I:%M %p"
-        m.wpstr(out, time.strftime(fmt, t).encode("mac_roman"), 255)
+            s = macintl.time_string(t, bool(form))
+        m.wpstr(out, s.encode("mac_roman"), 255)
     elif sel == 6:          # IUGetIntl(theID): the US international resources
         n = m.pops16()
         if n == 0:

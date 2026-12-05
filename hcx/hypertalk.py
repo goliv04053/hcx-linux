@@ -19,6 +19,7 @@ import time
 import os as _os
 
 from . import intlsort
+from . import macintl
 TRACE = bool(_os.environ.get("HCX_TRACE"))
 MAX_DEPTH = 64
 MAX_STEPS = 2_000_000
@@ -2039,8 +2040,8 @@ class Interp:
                 return (1, to_num(v)) if is_number(v) else (0, 0)
             if dt:
                 try:
-                    return (1, _parse_date(v))
-                except Exception:  # noqa: BLE001
+                    return (1, macintl.parse(v))
+                except ValueError:
                     return (0, 0)
             return intlsort.sort_key(v) if intl else intlsort.text_key(v)
         order = sorted(slots, key=key, reverse=desc)
@@ -2139,21 +2140,28 @@ class Interp:
     def cmd_convert(self, toks):
         p = Parser(self, toks, 1)
         ref = p.container(stop=("to", "from"))
+        src = []
+        if not p.at_end() and p.peek_low() == "from":
+            p.next()
+            while not p.at_end() and p.peek_low() != "to":
+                src.append(p.next().low)
         while not p.at_end() and p.peek_low() != "to":
             p.next()
         if p.at_end():
             raise HTError("Expected \"to\"")
         p.next()
         fmt = " ".join(t.low for t in toks[p.i:])
+        bad = HTError('Can\'t understand arguments of "convert".')
+        if not _date_format_ok(fmt) or (src and not _date_format_ok(" ".join(src))):
+            raise bad
         v = self.value_of(ref)
-        try:
-            secs = _parse_date(v)
-        except (ValueError, OverflowError):
+        try:        # "from date": the date alone, the time is midnight
+            secs = macintl.parse(v, date_only=bool(src) and "time" not in src and
+                                 "seconds" not in src and "secs" not in src and "dateitems" not in src)
+        except ValueError:
             self.result = "Invalid date"
             return
         out = _format_date(secs, fmt)
-        if out is None:
-            raise HTError("Unknown date format: " + fmt)
         self.result = ""
         if isinstance(ref, _Literal):
             self.set_var("it", out)
@@ -2682,18 +2690,9 @@ class Parser:
             if not f:
                 return ""
             return f.msg + (" " + ",".join('"%s"' % p for p in f.params) if f.params else "")
-        if n in ("date", "short date"):
-            return time.strftime("%-m/%-d/%y")
-        if n in ("long date",):
-            return time.strftime("%A, %B %-d, %Y")
-        if n in ("abbr date", "abbreviated date", "abbrev date"):
-            return time.strftime("%a, %b %-d, %Y")
-        if n in ("time", "short time"):
-            return time.strftime("%-I:%M %p")
-        if n in ("long time",):
-            return time.strftime("%-I:%M:%S %p")
-        if n in ("seconds", "secs"):
-            return str(int(time.time()) + 2082844800)
+        if n in ("date", "short date", "long date", "abbr date", "abbreviated date", "abbrev date",
+                 "time", "short time", "long time", "seconds", "secs"):
+            return _format_one(macintl.now(), n)
         if n == "ticks":
             return str(int(time.monotonic() * 60))
         if n in ("version", "short version"):
@@ -3323,76 +3322,57 @@ def _is_type(v, typ):
         p = str(v).split(",")
         return len(p) == 4 and all(is_number(x) for x in p)
     if typ in ("date",):
+        if str(v).strip() == "":
+            return False            # though convert reads empty as 1/1/4
         try:
-            _parse_date(v)
+            macintl.parse(v)
             return True
-        except Exception:  # noqa: BLE001
+        except ValueError:
             return False
     if typ == "empty":
         return v == ""
     return False
 
 
-_DATE_FMTS = ("%m/%d/%y", "%m/%d/%Y", "%A, %B %d, %Y", "%a, %b %d, %Y", "%B %d, %Y", "%b %d, %Y",
-              "%A, %b %d, %Y", "%a, %B %d, %Y", "%m-%d-%y", "%m-%d-%Y", "%Y-%m-%d")
-_TIME_FMTS = ("%I:%M %p", "%I:%M:%S %p", "%H:%M", "%H:%M:%S", "%I:%M%p", "%I:%M:%S%p")
-
-
 def _parse_date(v):
     """A HyperCard date, time, date and time, dateItems or seconds value,
-    as Unix seconds in local time."""
-    v = " ".join(str(v).split())
-    if is_number(v):
-        return float(v) - 2082844800
-    parts = v.split(",")
-    if len(parts) in (6, 7) and all(is_number(x) for x in parts):
-        y, mo, d, hh, mi, ss = (int(to_num(x)) for x in parts[:6])
-        if y < 100:
-            y += 1900 if y >= 20 else 2000
-        return time.mktime((y, mo, d, hh, mi, ss, 0, 0, -1))
-    for df in _DATE_FMTS:
-        for tf in ("",) + _TIME_FMTS:
-            try:
-                t = time.strptime(v, (df + " " + tf).strip())
-            except ValueError:
-                continue
-            return time.mktime(t[:8] + (-1,))
-    for tf in _TIME_FMTS:
-        try:
-            t = time.strptime(v, tf)
-        except ValueError:
-            continue
-        now = time.localtime()
-        return time.mktime((now.tm_year, now.tm_mon, now.tm_mday, t.tm_hour, t.tm_min, t.tm_sec, 0, 0, -1))
-    raise ValueError(v)
+    as Unix seconds (the externals' file dates)."""
+    return macintl.to_unix(macintl.parse(v))
 
 
-def _format_one(t, secs, fmt):
-    fmt = fmt.strip()
-    if fmt in ("seconds", "secs", "second"):
-        return str(int(round(secs)) + 2082844800)
-    if fmt == "dateitems":
-        return ",".join(str(x) for x in (t.tm_year, t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec,
-                                         (t.tm_wday + 1) % 7 + 1))
-    if fmt == "long date":
-        return time.strftime("%A, %B %-d, %Y", t)
-    if fmt in ("abbr date", "abbrev date", "abbreviated date"):
-        return time.strftime("%a, %b %-d, %Y", t)
-    if fmt in ("date", "short date"):
-        return time.strftime("%-m/%-d/%y", t)
-    if fmt == "long time":
-        return time.strftime("%-I:%M:%S %p", t)
-    if fmt in ("time", "short time", "abbr time", "abbrev time", "abbreviated time"):
-        return time.strftime("%-I:%M %p", t)
+_DATE_ADJ = ("long", "short", "abbr", "abbrev", "abbreviated")
+
+
+def _format_one(secs, fmt):
+    """One date format of Mac seconds: [long|short|abbr] date or time,
+    seconds or dateItems; None for anything else."""
+    w = fmt.split()
+    if not w or len(w) > 2 or (len(w) == 2 and w[0] not in _DATE_ADJ):
+        return None
+    adj, name = (w[0] if len(w) == 2 else ""), w[-1]
+    if name in ("seconds", "secs", "second", "sec") and not adj:
+        return str(secs)
+    t = macintl.fields(secs)
+    if name == "dateitems" and adj in ("", "long", "short"):
+        return macintl.date_items(t)
+    if name == "date":
+        return macintl.date_string(t, {"long": "long", "": "short", "short": "short"}.get(adj, "abbrev"))
+    if name == "time":
+        return macintl.time_string(t, adj == "long")
     return None
 
 
+def _date_format_ok(fmt):
+    return _format_date(0, fmt) is not None
+
+
 def _format_date(secs, fmt):
-    t = time.localtime(secs)
+    """fmt is one format or two joined by "and", written with a space
+    between them ("1/2/3 9:05 PM")."""
     fmt = " ".join(fmt.lower().split())
     out = []
     for piece in fmt.split(" and "):
-        r = _format_one(t, secs, piece)
+        r = _format_one(secs, piece)
         if r is None:
             return None
         out.append(r)
@@ -3490,9 +3470,9 @@ _BUILTIN = {
     "chartonum": _chartonum,
     "numtochar": _numtochar,
     "value": _value,
-    "date": lambda it, a: time.strftime("%-m/%-d/%y"),
-    "time": lambda it, a: time.strftime("%-I:%M %p"),
-    "seconds": lambda it, a: str(int(time.time()) + 2082844800),
+    "date": lambda it, a: _format_one(macintl.now(), "date"),
+    "time": lambda it, a: _format_one(macintl.now(), "time"),
+    "seconds": lambda it, a: str(macintl.now()),
     "ticks": lambda it, a: str(int(time.monotonic() * 60)),
     "upper": lambda it, a: a[0].upper() if a else "",
     "lower": lambda it, a: a[0].lower() if a else "",
