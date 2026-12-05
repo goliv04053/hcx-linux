@@ -72,6 +72,8 @@ def local_to_mac(path):
 
 
 class HostMixin:
+    _window_ids = 32000000          # HyperCard gives a window's id as a number
+
     def init_host(self):
         self.interp = ht.Interp(self)
         self.addcolor_state = {"enabled": True, "extra": []}   # see addcolor.py and the AddColor XCMD
@@ -610,7 +612,8 @@ class HostMixin:
     @staticmethod
     def match_text(text, query, mode, international=False):
         """(start, end) of the first match of query in text, or None. Case
-        and diacritical marks don't count unless international."""
+        and diacritical marks don't count unless international, which looks
+        for the exact characters."""
         low, where = intlsort.search_fold(text, international)
         q = intlsort.search_fold(query, international)[0].strip()
         if not q:
@@ -1202,6 +1205,8 @@ class HostMixin:
              "textfont": "Geneva", "textsize": "12", "alternatetext": "", "savefilename": "",
              "saverezname": "", "scroll": "0,0", "dontwrap": "false"}
         w.update(props)
+        HostMixin._window_ids += 1
+        w.setdefault("id", str(HostMixin._window_ids))
         if w["rect"] is None:
             if kind == "picture" and w.get("png"):
                 import struct
@@ -1218,6 +1223,85 @@ class HostMixin:
             self.window_ui(w, "close")
             if w["kind"] == "picture":
                 self.dispatch("closePicture", None, [w["name"]])
+            elif w["kind"] == "palette":
+                # closePalette, then the global <name>Global keeps where it was
+                self.send_card_message('closePalette "%s","%s"' % (w["name"], w["id"]))
+                self.interp.globals[(w["name"] + "Global").lower()] = "%d,%d" % w["rect"][:2]
+
+    def send_card_message(self, text):
+        """SendCardMessage: text runs as if typed in the message box."""
+        sc = ht.Script("on __msg__\n%s\nend __msg__" % text)
+        h = sc.handlers.get("__msg__")
+        if h is None:
+            return
+        it = self.interp
+        if it.depth > 0:
+            it.run_block(h.body)
+            return
+        try:
+            it.call(h, None, [], "__msg__")
+        except HTError as e:
+            self.script_error(str(e) + (" (%s)" % e.where if e.where else ""))
+        except (ht._Exit, ht._Return):
+            pass
+        except RecursionError:
+            self.script_error("Too much recursion")
+        finally:
+            if it.depth == 0:
+                self.after_script()
+
+    # -- palettes (HyperCard 2's Palette XCMD) ------------------------------------------------
+    def _palette_draw(self, w):
+        from . import palette
+        hil = [w["hilited"]] if w["hilited"] > 0 else []
+        tr = w.get("track")
+        if tr and tr[1]:
+            hil.append(tr[0])
+        pw, ph = w["size"]
+        w["png"] = palette.render(w["plte"], pw, ph, w["pixels"], hil)
+        self.window_ui(w, "update")
+
+    def palette_down(self, name, x, y):
+        """The mouse went down at x, y of a palette (its own pixels)."""
+        from . import palette
+        w = self._win(name)
+        if w is None or w["kind"] != "palette":
+            return
+        plte = w["plte"]
+        k = palette.hit(plte, x, y)
+        if k == 0 or k == w["hilited"]:
+            return
+        msg = plte.buttons[k - 1][4]
+        if not msg:
+            return
+        if w["hilited"] < 0:            # a push button: hilited while the mouse is in it
+            w["track"] = (k, True)
+            self._palette_draw(w)
+            return
+        w["hilited"] = k                # stays hilited, and the message goes now
+        self._palette_draw(w)
+        self.send_card_message(msg)
+
+    def palette_drag(self, name, x, y):
+        from . import palette
+        w = self._win(name)
+        tr = w.get("track") if w is not None else None
+        if not tr:
+            return
+        inside = palette.hit(w["plte"], x, y) == tr[0]
+        if inside != tr[1]:
+            w["track"] = (tr[0], inside)
+            self._palette_draw(w)
+
+    def palette_up(self, name, x, y):
+        self.palette_drag(name, x, y)
+        w = self._win(name)
+        tr = w.pop("track", None) if w is not None else None
+        if not tr:
+            return
+        self._palette_draw(w)
+        if tr[1]:
+            self.send_card_message(w["plte"].buttons[tr[0] - 1][4])
 
     def has_window(self, name):
         low = str(name).strip().lower()
@@ -1263,6 +1347,15 @@ class HostMixin:
                 return str(max(self.text_width(x, w.get("textfont", "Geneva"), size) for x in lines) + 16)
             if prop in ("textselection",):
                 return w.get("textselection", "0,0")
+            if w["kind"] == "palette":
+                if prop == "properties":
+                    return "buttonCount,hilitedButton,commands"
+                if prop == "buttoncount":
+                    return str(len(w["plte"].buttons))
+                if prop == "hilitedbutton":
+                    return str(w["hilited"])
+                if prop == "commands":
+                    return "\n".join(b[4] for b in w["plte"].buttons)
             v = w.get(prop)
             if isinstance(v, bool):
                 return ht.b(v)
@@ -1307,6 +1400,12 @@ class HostMixin:
                 w["rect"] = (v[0], v[1], v[0] + r[2] - r[0], v[1] + r[3] - r[1])
         elif prop == "visible":
             w["visible"] = ht.to_bool(value)
+        elif w["kind"] == "palette" and prop == "hilitedbutton":
+            n = int(ht.to_num(value)) if ht.is_number(value) else 0
+            if n != w["hilited"] and 0 <= n <= len(w["plte"].buttons) and w["hilited"] >= 0:
+                w["hilited"] = n
+                self._palette_draw(w)
+            return
         elif prop == "name":
             self.windows.pop(w["name"].lower(), None)
             w["name"] = value

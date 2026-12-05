@@ -476,7 +476,7 @@ class ScriptWindow(Gtk.Box):
         self.title_bar = title
         self.body = None
         self.kind = w["kind"]
-        if self.kind == "picture":
+        if self.kind in ("picture", "palette"):
             self._build_picture()
         elif self.kind == "movie":
             vid = Gtk.Video(autoplay=True)
@@ -491,22 +491,51 @@ class ScriptWindow(Gtk.Box):
         self.pic = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.FILL)
         self.pic.set_halign(Gtk.Align.START)
         self.pic.set_valign(Gtk.Align.START)
-        png = self.w.get("png")
         self.size = (1, 1)
-        if png:
-            tex = Gdk.Texture.new_from_bytes(GLib.Bytes.new(png))
-            self.size = (tex.get_width(), tex.get_height())
-            self.pic.set_paintable(tex)
+        self._png = None
+        self._load_png()
         self.vp = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.EXTERNAL,
                                      vscrollbar_policy=Gtk.PolicyType.EXTERNAL)
         self.vp.set_child(self.pic)
-        click = Gtk.GestureClick()
-        click.connect("pressed", self._picture_pressed)
-        click.connect("released", self._picture_released)
-        click.connect("stopped", self._picture_released)
-        self.pic.add_controller(click)
+        if self.kind == "palette":
+            drag = Gtk.GestureDrag()
+            drag.connect("drag-begin", self._palette_begin)
+            drag.connect("drag-update", self._palette_update)
+            drag.connect("drag-end", self._palette_end)
+            self.pic.add_controller(drag)
+        else:
+            click = Gtk.GestureClick()
+            click.connect("pressed", self._picture_pressed)
+            click.connect("released", self._picture_released)
+            click.connect("stopped", self._picture_released)
+            self.pic.add_controller(click)
         self.body = self.vp
         self.append(self.vp)
+
+    def _load_png(self):
+        png = self.w.get("png")
+        if png is None or png is self._png:
+            return
+        self._png = png
+        tex = Gdk.Texture.new_from_bytes(GLib.Bytes.new(png))
+        self.size = (tex.get_width(), tex.get_height())
+        self.pic.set_paintable(tex)
+
+    # a palette: the host decides what a press, a drag and a release do
+    def _palette_begin(self, g, x, y):
+        self._press = (x, y)
+        z = self.zoom()
+        GLib.idle_add(lambda: (self.host.palette_down(self.w["name"], int(x / z), int(y / z)), False)[1])
+
+    def _palette_update(self, g, dx, dy):
+        x, y = self._press[0] + dx, self._press[1] + dy
+        z = self.zoom()
+        self.host.palette_drag(self.w["name"], int(x / z), int(y / z))
+
+    def _palette_end(self, g, dx, dy):
+        x, y = self._press[0] + dx, self._press[1] + dy
+        z = self.zoom()
+        GLib.idle_add(lambda: (self.host.palette_up(self.w["name"], int(x / z), int(y / z)), False)[1])
 
     def _build_text(self):
         self.tv = Gtk.TextView(editable=False, cursor_visible=False, css_classes=["hcx-textwin"],
@@ -527,11 +556,12 @@ class ScriptWindow(Gtk.Box):
 
     def update(self):
         w = self.w
-        self.title_label.set_label(w["name"])
+        self.title_label.set_label(w["name"] if w.get("titled", True) else "")
         l, t, r, b = w["rect"]
         z = self.zoom()
         width, height = max(20, int((r - l) * z)), max(12, int((b - t) * z))
-        if self.kind == "picture":
+        if self.kind in ("picture", "palette"):
+            self._load_png()
             pw, ph = self.size
             self.pic.set_size_request(int(pw * z), int(ph * z))
             self.vp.set_size_request(width, height)
