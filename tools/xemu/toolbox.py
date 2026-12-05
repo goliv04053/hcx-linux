@@ -967,7 +967,7 @@ def _get_ind_resource(tb, op):
     idx = m.pops16()
     rtype = _ostype(m.pop32())
     f, r = tb.indexed(rtype, idx, False)
-    tb.res_err = noErr if r or idx <= 0 else resNotFound
+    tb.res_err = noErr if r else resNotFound     # also for an index <= 0 (More Macintosh Toolbox)
     tb.ret32(tb.res_handle(f, r) if r else 0)
 
 
@@ -977,7 +977,7 @@ def _get1_ind_resource(tb, op):
     idx = m.pops16()
     rtype = _ostype(m.pop32())
     f, r = tb.indexed(rtype, idx, True)
-    tb.res_err = noErr if r or idx <= 0 else resNotFound
+    tb.res_err = noErr if r else resNotFound
     tb.ret32(tb.res_handle(f, r) if r else 0)
 
 
@@ -1096,8 +1096,7 @@ def _open_res_file(tb, op):
         if res or len(fork) >= 256:     # an empty map (CreateResFile) opens too
             for ref, entries in tb.files.items():       # already open: the same refNum
                 if ref >= 100 and getattr(tb, "res_paths", {}).get(ref) == path:
-                    tb.cur_res = ref
-                    tb.res_err = noErr
+                    tb.res_err = noErr      # its refNum, but it doesn't become the current file
                     return tb.ret16(ref)
             ref = tb.open_res_file(res)
             tb.res_paths = getattr(tb, "res_paths", {})
@@ -1349,9 +1348,9 @@ def _unique_id(tb, op):
     files = [tb.cur_res] if op & 0x3FF == 0x010 else list(tb.files)
     used = {r[1] for f in files for r in tb.files.get(f, []) if r[0] == rtype}
     tb.rng = getattr(tb, "rng", None) or random.Random(1)
-    n = tb.rng.randint(1, 32767)            # greater than 0 (Inside Macintosh I)
+    n = tb.rng.randint(128, 32767)          # System 7: never below 128 (More Macintosh Toolbox)
     while n in used:
-        n = tb.rng.randint(1, 32767)
+        n = tb.rng.randint(128, 32767)
     tb.ret16(n)
 
 

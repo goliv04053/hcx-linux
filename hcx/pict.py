@@ -441,7 +441,7 @@ def _bits(cv, b, o, op, v2, origin=(0, 0)):
     image = []
     for y in range(rows):
         if direct and depth == 32 and pack_type == 2:
-            n = sw * 3
+            n = rowbytes * 3 // 4       # the pad byte dropped (Imaging With QuickDraw, A-15)
             row, o = bytes(b[o:o + n]).ljust(n, b"\0"), o + n
         elif direct and depth == 32:
             row, o = _unpack_row(b, o, rowbytes, packed and pack_type != 1)

@@ -3046,6 +3046,8 @@ def _new_folder(path):
     err, local = _mac_resolve(path)
     if err:
         return err
+    if len(path.rstrip(":").rsplit(":", 1)[-1]) > 31:
+        return "bdnam"      # HFS names have 1 to 31 characters (Inside Macintosh IV)
     if os.path.lexists(local):
         return "dup"
     try:
@@ -3089,7 +3091,7 @@ def _create_folder_gibson(it, a):
     if err or not os.path.lexists(folder):
         return "Could not get directory id."
     name = name[1:] if name.startswith(":") else name
-    if not name or ":" in name or not os.path.isdir(folder):
+    if not name or ":" in name or len(name) > 31 or not os.path.isdir(folder):
         return "Could not create new folder."
     target = _ci_match(folder, name.replace("/", "_"))
     if os.path.lexists(target):
