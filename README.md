@@ -91,7 +91,7 @@ Os **XCMDs/XFCNs** são código de máquina 68k do Mac e não rodam no Linux. Os
 - **Menus e listas:** PopItUp e HPopUpMenu (menu suspenso no lugar do clique, com submenus), ListSelect, ShowList, StripEm, CharInStr
 - **Caixas de diálogo:** ShowDialog (os tipos 1 a 7), DialogDisplay e Dialoger. Eles desenham os diálogos a partir dos recursos DLOG/DITL que o autor criou no ResEdit, com botões, caixas de marcar, campos de texto, listas, ícones e figuras nos mesmos lugares que no Mac
 - **Escolher arquivos:** FileName, NewFileName e StandardFile, além de `answer file` e `ask file`, abrem a janela de arquivos do GNOME
-- **Janelas:** Picture (paletas e imagens PICT), TextXWindow (janelas de texto/ajuda), Movie (vídeo pelo GTK)
+- **Janelas:** Picture (imagens PICT), Palette (as paletas de botões do HyperCard 2, descritas por recursos PLTE; a paleta "Navigator" fica dentro do próprio aplicativo HyperCard e por isso não aparece), TextXWindow (janelas de texto/ajuda), Movie (vídeo pelo GTK)
 - **Cores:** AddColor (botões, campos, retângulos e figuras coloridas, inclusive as cores já guardadas na pilha), colorizeHC, GetDepth
 - **Arquivos:** GetFilesInDir, GetFileSize, GetPathInfo, DeleteFile, CreateFolder, AppendDataToFile, AppendStyleDataToFile, GetFileIndexedEntry
 - **Texto e área de transferência:** SelectionToClip, AppendToClip, ChangeFontSizes, RemoveAttribute, RemoveUB, GetCharWidth, GetClickedWord, FontExists

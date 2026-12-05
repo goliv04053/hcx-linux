@@ -4782,6 +4782,87 @@ def picture_cmd(it, a):
                                              "procid": procid, "floating": floating, "rect": rect})
 
 
+# -- Palette (HyperCard 2's XCMD) ----------------------------------------------------------------
+
+def _hc_strtopoint(text):
+    """StrToPoint: (h, v), or None when the text isn't two numbers."""
+    p = str(text).split(",")
+    if len(p) != 2 or not all(ht.is_number(x) for x in p):
+        return None
+    return int(ht.to_num(p[0])), int(ht.to_num(p[1]))
+
+
+@xcmd("Palette")
+def palette_cmd(it, a):
+    """palette name[, "h,v"] — HyperCard 2's palette: the PICT that the PLTE
+    resource named name describes, in a windoid whose top left is at h,v of
+    the card window (else where the palette was when it was closed, which
+    the global <name>Global keeps, else 10,20). A palette that is already
+    open comes to the front or moves. Each button sends its message to the
+    card; the window gets openPalette and closePalette name, its id."""
+    from . import palette
+    if not a:
+        return
+    name = str(a[0])
+    if not name:
+        return
+    pos = _hc_strtopoint(a[1]) if len(a) > 1 else None
+    h = it.host
+    gname = (name + "Global").lower()
+    saved = str(it.globals.get(gname, ""))
+    if saved.strip().lower() == ht.TRUE and h._win(name) is not None:
+        w = h._win(name)
+        if pos is not None:
+            l, t, r, b = w["rect"]
+            w["rect"] = (pos[0], pos[1], pos[0] + r - l, pos[1] + b - t)
+        w["visible"] = True
+        h.window_ui(w, "update")
+        return
+    if pos is None and saved.strip().lower() not in (ht.TRUE, ht.FALSE, ""):
+        pos = _hc_strtopoint(saved)
+    plte = pict_data = None
+    chain = h.resource_chain()
+    low = name.lower()
+    for res in chain:                           # GetNamedResource("PLTE", name)
+        r = next((r for r in res if r[0] == "PLTE" and r[2].lower() == low), None)
+        if r is not None:
+            plte = palette.parse(r[3])
+            break
+    if plte is not None:
+        for res in chain:                       # GetPicture(id), else the PICT named name
+            r = next((r for r in res if r[0] == "PICT" and r[1] == plte.pict_id), None)
+            if r is not None:
+                pict_data = r[3]
+                break
+        else:
+            for res in chain:
+                r = next((r for r in res if r[0] == "PICT" and r[2].lower() == low), None)
+                if r is not None:
+                    pict_data = r[3]
+                    break
+    decoded = None
+    if pict_data is not None:
+        from . import pict
+        try:
+            decoded = pict.decode(pict_data)
+        except Exception:  # noqa: BLE001 - a picture HCX can't draw
+            decoded = None
+    if decoded is None:
+        it.result = "Couldn’t create palette"
+        return
+    pw, ph, px = decoded
+    if pos is None:
+        pos = (10, 20)
+    h.window_create(name, "palette", {
+        "plte": plte, "pixels": px, "size": (pw, ph), "hilited": plte.hilited,
+        "png": palette.render(plte, pw, ph, px, [plte.hilited] if plte.hilited > 0 else []),
+        "visible": True, "procid": plte.procid, "titled": bool(plte.procid & 2),
+        "rect": (pos[0], pos[1], pos[0] + pw, pos[1] + ph)})
+    it.globals[gname] = ht.TRUE
+    w = h._win(name)
+    h.send_card_message('openPalette "%s","%s"' % (name, w["id"]))
+
+
 # -- color (HyperCard 2.x Color Tools) ----------------------------------------------------------
 
 _ADDCOLOR_EFFECTS = {

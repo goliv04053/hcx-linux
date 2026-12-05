@@ -2163,9 +2163,6 @@ class Interp:
     def cmd_save(self, toks):
         return
 
-    def cmd_palette(self, toks):
-        return
-
     def cmd_debug(self, toks):
         return
 
