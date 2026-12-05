@@ -3096,7 +3096,10 @@ class Parser:
         if self.peek_low() in ("of", "in") and self.peek_low(1) in ("card", "cd", "this", "bg", "bkgnd",
                                                                       "background", "next", "prev", "previous",
                                                                       "first", "last") \
-                and not (self.peek_low(1) in ("card", "cd") and self.peek_low(2) in ("button", "btn", "field", "fld")):
+                and not (self.peek_low(1) in ("card", "cd", "bg", "bkgnd", "background") and
+                         self.peek_low(2) in ("button", "btn", "field", "fld", "part")):
+            # "of bg field 2" starts the next container ("word 1 to number of words
+            # in bg field 2 of bg field 2"), not this part's card
             self.next()
             layer_obj = self.object_ref(stop, must_exist)
         if layer_obj is not None and layer_obj.t == "card":
