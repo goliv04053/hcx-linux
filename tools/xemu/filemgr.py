@@ -73,6 +73,17 @@ def _visible(name):
     return not name.startswith(".")
 
 
+def _bad_leaf(raw):
+    """A file or folder name HFS can't create: empty or longer than 31
+    characters (Inside Macintosh IV, bdNamErr)."""
+    leaf = (raw or b"").rstrip(b":").rsplit(b":", 1)[-1]
+    return not leaf or len(leaf) > 31
+
+
+def _locked(path):
+    return os.path.isfile(path) and not os.access(path, os.W_OK)
+
+
 class _Open:
     def __init__(self, path, rsrc, write):
         self.path = path
@@ -80,6 +91,7 @@ class _Open:
         self.write = write
         self.pos = 0
         self.dirty = False
+        self.shared = False
         if rsrc:
             self.data = bytearray()
         else:
@@ -301,15 +313,21 @@ def _open(tb, op, rsrc, deny=False):
     perm = m.r8(pb + 27)
     if deny:        # ioDenyModes: 1 read, 2 write (and deny bits we don't model)
         perm = {0: 0, 1: 1, 2: 2, 3: 3}[perm & 3]
-    write = perm in (0, 2, 3, 4)
-    for ref, f in fm.fcbs.items():
-        if f.path == path and f.rsrc == rsrc and f.write and perm in (2, 3):
-            m.w16(pb + 24, ref)
-            return fm.done(pb, opWrErr)
+    locked = not os.access(path, os.W_OK)
+    if perm in (2, 3, 4) and locked:
+        return fm.done(pb, permErr)         # a locked file can't be opened for writing
+    writer = next(((ref, f) for ref, f in fm.fcbs.items() if f.path == path and f.rsrc == rsrc and f.write),
+                  None)
+    if writer is not None and (perm in (2, 3) or (perm == 4 and not writer[1].shared)):
+        m.w16(pb + 24, writer[0])           # the path that already writes, and opWrErr
+        return fm.done(pb, opWrErr)
+    # fsCurPerm: read and write when it can, else read only
+    write = perm in (2, 3, 4) or (perm == 0 and not locked and writer is None)
     if len(fm.fcbs) >= 40:
         return fm.done(pb, tmfoErr)
     try:
-        f = _Open(path, rsrc, write and os.access(path, os.W_OK))
+        f = _Open(path, rsrc, write)
+        f.shared = perm == 4
     except OSError:
         return fm.done(pb, ioErr)
     ref = fm.next_ref
@@ -321,10 +339,17 @@ def _open(tb, op, rsrc, deny=False):
 
 def _file(tb, pb):
     fm = _fm(tb)
-    f = fm.fcbs.get(tb.m.s16(pb + 24))
+    ref = tb.m.s16(pb + 24)
+    f = fm.fcbs.get(ref)
     if f is None:
-        fm.done(pb, rfNumErr)
+        fm.done(pb, _bad_ref(fm, ref))
     return f
+
+
+def _bad_ref(fm, ref):
+    """fnOpnErr for an access path that was closed, rfNumErr for a number
+    that never was one."""
+    return fnOpnErr if 2 <= ref < fm.next_ref and ref % 2 == 0 else rfNumErr
 
 
 def _seek(m, f, pb, mode, off):
@@ -350,9 +375,12 @@ def _read(tb, op):
     if f is None:
         return
     m.w32(pb + 40, 0)
+    if m.s32(pb + 36) < 0:
+        return _fm(tb).done(pb, paramErr)
     err = _seek(m, f, pb, m.r16(pb + 44), m.s32(pb + 46))
     if err:
         return _fm(tb).done(pb, err)
+    f.pos = min(f.pos, len(f.data))     # reading past the end leaves the mark at the end
     want = m.r32(pb + 36)
     mode = m.r16(pb + 44)
     chunk = bytes(f.data[f.pos:f.pos + want])
@@ -375,6 +403,8 @@ def _write(tb, op):
     if f is None:
         return
     m.w32(pb + 40, 0)
+    if m.s32(pb + 36) < 0:
+        return _fm(tb).done(pb, paramErr)
     if not f.write:
         return _fm(tb).done(pb, wrPermErr)
     err = _seek(m, f, pb, m.r16(pb + 44), m.s32(pb + 46))
@@ -395,9 +425,10 @@ def _write(tb, op):
 def _close(tb, op):
     fm, m = _fm(tb), tb.m
     pb = m.a(0)
-    f = fm.fcbs.pop(m.s16(pb + 24), None)
+    ref = m.s16(pb + 24)
+    f = fm.fcbs.pop(ref, None)
     if f is None:
-        return fm.done(pb, rfNumErr)
+        return fm.done(pb, _bad_ref(fm, ref))
     try:
         f.flush()
     except OSError:
@@ -412,6 +443,8 @@ def _create(tb, op):
     err, path, _v = fm.resolve(m.s16(pb + 22), dirid, fm.name_at(pb))
     if err:
         return fm.done(pb, err)
+    if _bad_leaf(fm.name_at(pb)):
+        return fm.done(pb, bdNamErr)
     if os.path.lexists(path):
         return fm.done(pb, dupFNErr)
     if not os.path.isdir(os.path.dirname(path)):
@@ -439,6 +472,8 @@ def _delete(tb, op):
         return fm.done(pb, fBsyErr)
     if os.path.realpath(path) == os.path.realpath(fm.vol_path(v)):
         return fm.done(pb, fBsyErr)
+    if _locked(path):
+        return fm.done(pb, fLckdErr)
     try:
         if os.path.isdir(path):
             if any(_visible(n) for n in os.listdir(path)):
@@ -463,8 +498,12 @@ def _rename(tb, op):
         return fm.done(pb, err)
     if not os.path.lexists(path):
         return fm.done(pb, fnfErr)
-    new = m.pstr(m.r32(pb + 28))
-    new = new.rsplit(b":", 1)[-1]
+    raw = m.pstr(m.r32(pb + 28)) if m.r32(pb + 28) else b""
+    if _bad_leaf(raw):
+        return fm.done(pb, bdNamErr)
+    if _locked(path):
+        return fm.done(pb, fLckdErr)
+    new = raw.rstrip(b":").rsplit(b":", 1)[-1]
     dest = os.path.join(os.path.dirname(path), _to_local_name(new))
     if os.path.lexists(dest) and dest.lower() != path.lower():
         return fm.done(pb, dupFNErr)
@@ -472,6 +511,8 @@ def _rename(tb, op):
         os.rename(path, dest)
     except OSError:
         return fm.done(pb, ioErr)
+    if os.path.dirname(dest) == fm.root:     # a volume got its new name
+        fm._scan_volumes()
     fm.done(pb, noErr)
 
 
@@ -497,6 +538,8 @@ def _file_info(fm, m, pb, path, cat):
     locked = not os.access(path, os.W_OK)
     is_open = any(f.path == path for f in fm.fcbs.values())
     m.w8(pb + 30, (0x01 if locked else 0) | (0x80 if is_open else 0) | (0x04 if is_open else 0))
+    # an open file: the first access path found (Inside Macintosh IV, PBGetFInfo)
+    m.w16(pb + 24, min((r for r, f in fm.fcbs.items() if f.path == path), default=0))
     m.w8(pb + 31, 0)
     m.wbytes(pb + 32, ftype + creator + b"\0" * 8)      # ioFlFndrInfo
     if cat:
@@ -561,6 +604,8 @@ def _set_file_info(tb, op):
         return fm.done(pb, err)
     if not os.path.isfile(path):
         return fm.done(pb, fnfErr)
+    if _locked(path):
+        return fm.done(pb, fLckdErr)
     fm.set_finfo(path, m.rbytes(pb + 32, 4), m.rbytes(pb + 36, 4))
     fm.done(pb, noErr)
 
@@ -791,12 +836,19 @@ def _hfs_dispatch(tb, op):
             return fm.done(pb, dirNFErr)
         m.w16(pb + 22, _new_wd(fm, v, fm.dir_id(v, path)) & 0xFFFF)
         return fm.done(pb, noErr)
-    if sel == 2:            # CloseWD
+    if sel == 2:            # CloseWD: a volume reference number does nothing
+        wd = m.s16(pb + 22)
+        if wd in fm.wds:
+            del fm.wds[wd]
+        elif wd <= -32000:
+            return fm.done(pb, nsvErr)
         return fm.done(pb, noErr)
     if sel == 6:            # DirCreate
         err, path, v = fm.resolve(m.s16(pb + 22), m.r32(pb + 48), fm.name_at(pb))
         if err:
             return fm.done(pb, err)
+        if _bad_leaf(fm.name_at(pb)):
+            return fm.done(pb, bdNamErr)
         if os.path.lexists(path):
             return fm.done(pb, dupFNErr)
         try:

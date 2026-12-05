@@ -456,16 +456,20 @@ def _pack0(tb, op):
     if sel in (0x20, 0x24):                                 # LDelColumn, LDelRow
         L = lst()
         at, count = m.pops16(), m.pops16()
+        # count 0, or from the first one on with count covering them all: everything;
+        # a row or column outside dataBounds: nothing (Inside Macintosh IV)
+        n = L.rows if sel == 0x24 else L.cols
+        if count == 0 or (at == 0 and count >= n):
+            at, count = 0, n
+        elif not 0 <= at < n:
+            return
+        count = max(0, min(count, n - at))
         if sel == 0x24:
-            if count == 0:
-                at, count = 0, L.rows
             gone = range(at, at + count)
             L.cells = {((r - count if r >= at + count else r), c): v for (r, c), v in L.cells.items() if r not in gone}
             L.sel = {((r - count if r >= at + count else r), c) for r, c in L.sel if r not in gone}
             L.rows = max(0, L.rows - count)
         else:
-            if count == 0:
-                at, count = 0, L.cols
             gone = range(at, at + count)
             L.cells = {(r, (c - count if c >= at + count else c)): v for (r, c), v in L.cells.items() if c not in gone}
             L.sel = {(r, (c - count if c >= at + count else c)) for r, c in L.sel if c not in gone}
@@ -555,10 +559,11 @@ def _pack0(tb, op):
         cellp, proc, n, p = m.pop32(), m.pop32(), m.pops16(), m.pop32()
         if proc:
             raise Unimplemented("LSearch with a search procedure")
-        want = bytes(m.rbytes(p, n)).lower()
+        want = bytes(m.rbytes(p, max(0, n)))
         start = (m.s16(cellp), m.s16(cellp + 2))
+        from .toolbox import _identical         # IUMagIDString, as the List Manager uses it
         for c in L.order():
-            if c >= start and L.cells.get(c, b"").lower() == want:
+            if c >= start and _identical(L.cells.get(c, b""), want) == 0:
                 m.w16(cellp, c[0])
                 m.w16(cellp + 2, c[1])
                 return tb.ret_bool(True)
