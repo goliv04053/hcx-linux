@@ -121,11 +121,9 @@ def is_japanese_font(fid):
 def sjis_char(code):
     """The character of a two-byte Shift-JIS code, read as HCX reads the
     text of Japanese stacks, or None."""
-    try:
-        ch = bytes((code >> 8, code & 0xFF)).decode("cp932")
-    except UnicodeDecodeError:
-        return None
-    return ch if len(ch) == 1 else None
+    from . import macjapanese
+    ch = macjapanese.char(code)
+    return ch if ch is not None and len(ch) == 1 else None
 
 
 def sjis_index(code):
@@ -280,10 +278,11 @@ def build_ttf(strike, family, size, bold=False, italic=False, japanese=False, ka
         code = first + k
         if code < 32:
             continue
-        try:
-            ch = bytes((code,)).decode("cp932" if japanese else "mac_roman")
-        except UnicodeDecodeError:
-            continue
+        if japanese:
+            from . import macjapanese
+            ch = macjapanese.char(code) or ""
+        else:
+            ch = bytes((code,)).decode("mac_roman")
         if len(ch) != 1 or ord(ch) in cmap:
             continue
         cmap[ord(ch)] = len(glyphs)
@@ -411,8 +410,9 @@ def collect(files):
         for t, rid, name, data in res:
             if t == "FOND" and is_japanese_font(rid) and name:
                 try:
-                    name = name.encode("mac_roman").decode("shift_jis")
-                except (UnicodeError, LookupError):
+                    from . import macjapanese
+                    name = macjapanese.decode(name.encode("mac_roman"))
+                except UnicodeError:
                     pass
             by.setdefault(t, {})[rid] = (name, data)
         fonds = by.get("FOND", {})

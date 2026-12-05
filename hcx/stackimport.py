@@ -11,7 +11,7 @@ import re
 import struct
 import sys
 
-from . import addcolor, macfiles, resources, woba
+from . import addcolor, macfiles, macjapanese, resources, woba
 from .model import Content, Layer, Part, Stack, TEXT_STYLES, write_xml
 
 IMPORTER_VERSION = "2"
@@ -209,6 +209,8 @@ class StackImporter:
     # -- text ------------------------------------------------------------
     def _decode(self, raw):
         enc = self.stack.encoding
+        if enc == "shift_jis":      # KanjiTalk's Shift-JIS, Apple's table
+            return macjapanese.decode(raw)
         try:
             return raw.decode(enc)
         except UnicodeDecodeError:
