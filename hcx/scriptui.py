@@ -566,8 +566,12 @@ class ScriptWindow(Gtk.Box):
             self.pic.set_size_request(int(pw * z), int(ph * z))
             self.vp.set_size_request(width, height)
             sc = str(w.get("scroll", "0,0")).split(",")
+            def coord(v):
+                # a script can compute INF (e.g. dividing by zero): keep it within a Mac integer
+                f = float(v)
+                return 0 if f != f else int(max(-32768.0, min(32767.0, f)))
             try:
-                sx, sy = int(float(sc[0])), int(float(sc[1])) if len(sc) > 1 else 0
+                sx, sy = coord(sc[0]), coord(sc[1]) if len(sc) > 1 else 0
             except ValueError:
                 sx = sy = 0
             GLib.idle_add(self._apply_scroll, sx * z, sy * z)

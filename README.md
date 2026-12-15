@@ -43,7 +43,7 @@ Se o AppImage reclamar de FUSE (raro no Fedora), rode `./HCX-x86_64.AppImage --a
 
 ## Idiomas
 
-A interface do HCX está em **português, inglês e espanhol**. Ela segue o idioma do sistema. Para trocar sem mexer no sistema, use o menu ☰ → **Idioma**. A escolha fica salva e vale quando o programa reinicia, e o aviso que aparece já tem o botão "Reiniciar agora".
+A interface do HCX está em **português, inglês, espanhol e japonês** (o HCX original era em inglês e japonês). Ela segue o idioma do sistema. Para trocar sem mexer no sistema, use o menu ☰ → **Idioma**. A escolha fica salva e vale quando o programa reinicia, e o aviso que aparece já tem o botão "Reiniciar agora".
 
 As traduções são arquivos `.po` comuns, na pasta `hcx/locale/`. Qualquer pessoa pode traduzir para outro idioma com o Poedit ou outro editor de traduções. O passo a passo, em inglês e português, está em [TRANSLATING.md](TRANSLATING.md).
 
@@ -68,8 +68,9 @@ Se você tiver um disco do Mac (por exemplo o CD do System 7.5.3, que a Apple di
 - **Navegar:** setas ← → (ou PageUp/PageDown, espaço), Home/End, Ctrl+1/2/3/4 (primeiro, anterior, próximo, último, como no HyperCard), botões no topo
 - **Voltar ao cartão anterior visitado:** Backspace ou Ctrl+Backspace
 - **Zoom:** Ctrl+ / Ctrl− / Ctrl+0, ou os botões no canto inferior direito
-- **Ferramentas (barra de baixo):** Navegar, Botões e Campos. Com Botões ou Campos você seleciona, arrasta, redimensiona pelos cantos, move com as setas (Shift = 10 px), apaga com Delete e cria objetos novos com o "+". "Editar fundo" (Ctrl+B) mostra só o fundo.
-- **Inspetor (Ctrl+I):** propriedades da pilha, do fundo, do cartão e do objeto selecionado, incluindo os scripts HyperTalk (só para leitura)
+- **Ferramentas (barra de baixo):** Navegar, Botões e Campos. Com Botões ou Campos você seleciona, arrasta, redimensiona pelos cantos, move com as setas (Shift = 10 px), apaga com Delete e cria objetos novos com o "+": escolha um dos 11 estilos de botão ou 5 de campo e clique no lugar do cartão (ou arraste o estilo até o cartão), como na paleta do HCX original. "Editar fundo" (Ctrl+B) mostra só o fundo.
+- **Inspetor (Ctrl+I):** propriedades da pilha, do fundo, do cartão e do objeto selecionado, incluindo os scripts HyperTalk (só para leitura). As opções da pilha (não pode modificar, não pode apagar, não pode interromper, não pode espiar) também se mudam por ali.
+- **Pilha já aberta:** abrir de novo uma pilha que já está numa janela traz essa janela para a frente
 - **Buscar (Ctrl+F):** procura o texto em todos os campos de todos os cartões, como o Find do HyperCard, e marca a palavra encontrada. Enter ou Ctrl+G vai para a próxima ocorrência.
 - **Salvar (Ctrl+S):** guarda as edições (texto dos campos, botões e campos movidos, propriedades do inspetor). Elas continuam lá quando você abrir a pilha de novo. Ao fechar uma janela com alterações, o programa pergunta se quer salvar.
 - **Imprimir cartão (Ctrl+P)** pelo diálogo de impressão do GNOME (também serve para gerar PDF), **copiar o cartão como imagem** (Ctrl+Shift+C) e **exportar o cartão como PNG**

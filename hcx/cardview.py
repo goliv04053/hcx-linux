@@ -4,12 +4,14 @@ tools (select, move, resize, create)."""
 
 import math
 
-from gi.repository import GLib, GObject, Graphene, Gsk, Gtk, Pango
+from gi.repository import Gdk, GLib, GObject, Graphene, Gsk, Gtk, Pango
 
-from .model import Content, Part
+from .model import BUTTON_STYLES, FIELD_STYLES, Content, Part
 from .render import Renderer, content_hilite
 
 HANDLE = 5
+# A drag from the window's style palette carries "hcx-new-part:<button|field>:<style>".
+NEW_PART_PREFIX = "hcx-new-part:"
 
 
 class CardView(Gtk.Fixed):
@@ -42,6 +44,7 @@ class CardView(Gtk.Fixed):
         self.locked = None            # node shown while a script has locked the screen
         self.click = None             # (cx, cy, kind, part, layer) of the last click
         self.found = None             # (key, start, end) search hit to highlight
+        self.placing = None           # (ptype, style): the next click creates that part there
         self.set_focusable(True)
         self.set_can_focus(True)
         self.set_overflow(Gtk.Overflow.HIDDEN)
@@ -65,6 +68,11 @@ class CardView(Gtk.Fixed):
         motion = Gtk.EventControllerMotion()
         motion.connect("motion", self._on_motion)
         self.add_controller(motion)
+
+        # drop a style from the palette onto the card, like dragging from HCX's tool panel
+        drop = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.COPY)
+        drop.connect("drop", self._on_drop_part)
+        self.add_controller(drop)
 
     # -- model ----------------------------------------------------------------
     def set_stack(self, stack):
@@ -326,6 +334,11 @@ class CardView(Gtk.Fixed):
         if not self.card:
             return
         cx, cy = self.to_card(x, y)
+        if self.placing:
+            ptype, style = self.placing
+            self.placing = None
+            self.new_part(ptype, style, at=(cx, cy))
+            return
         if self.tool != "browse":
             return self._tool_press(cx, cy, n_press)
         if self.editing:
@@ -618,7 +631,9 @@ class CardView(Gtk.Fixed):
             return
         cx, cy = self.to_card(x, y)
         name = "default"
-        if self.tool == "browse":
+        if self.placing:
+            name = "crosshair"
+        elif self.tool == "browse":
             h = self.hit(cx, cy)
             if h and h[1].type == "field" and not h[1].lock_text and not (
                     h[1].style == "scrolling" and cx >= h[1].right - 17):
@@ -638,8 +653,21 @@ class CardView(Gtk.Fixed):
                 name = "move"
         self.set_cursor_from_name(name)
 
-    def new_part(self, ptype):
-        """Create a button or field in the middle of the card (or background)."""
+    def _on_drop_part(self, target, value, x, y):
+        if not isinstance(value, str) or not value.startswith(NEW_PART_PREFIX) or self.busy():
+            return False
+        try:
+            ptype, style = value[len(NEW_PART_PREFIX):].split(":", 1)
+        except ValueError:
+            return False
+        if ptype not in ("button", "field"):
+            return False
+        self.placing = None
+        return self.new_part(ptype, style, at=self.to_card(x, y)) is not None
+
+    def new_part(self, ptype, style=None, at=None):
+        """Create a button or field of the given style, centred on `at` (card
+        coordinates) or in the middle of the card (or background)."""
         if not self.card:
             return None
         kind = "bg" if self.bg_only else "cd"
@@ -647,17 +675,26 @@ class CardView(Gtk.Fixed):
         p = Part(ptype)
         p.id = layer.next_part_id()
         w, h = (100, 20) if ptype == "button" else (180, 85)
-        x0 = (self.stack.width - w) // 2
-        y0 = (self.stack.height - h) // 2
+        if ptype == "button" and style in ("checkbox", "radio"):
+            w = 120
+        if at is None:
+            x0 = (self.stack.width - w) // 2
+            y0 = (self.stack.height - h) // 2
+        else:
+            x0 = int(round(at[0])) - w // 2
+            y0 = int(round(at[1])) - h // 2
+            # keep it on the card
+            x0 = max(0, min(x0, self.stack.width - w))
+            y0 = max(0, min(y0, self.stack.height - h))
         p.left, p.top, p.right, p.bottom = x0, y0, x0 + w, y0 + h
         if ptype == "button":
             p.name = "New Button"
-            p.style = "roundrect"
+            p.style = style if style in BUTTON_STYLES else "roundrect"
             p.auto_hilite = True
             p.text_font_id = 0
             p.text_size = 12
         else:
-            p.style = "rectangle"
+            p.style = style if style in FIELD_STYLES else "rectangle"
             p.text_font_id = 3
             p.text_size = 12
             p.text_height = 16
