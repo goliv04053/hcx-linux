@@ -9,7 +9,7 @@ import traceback
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango
 
 from . import addcolor, macfiles, macsound
-from .cardview import CardView
+from .cardview import NEW_PART_PREFIX, CardView
 from . import i18n
 from .i18n import N_, _
 from .inspector import Inspector
@@ -17,7 +17,7 @@ from . import scriptui
 from .hthost import HostMixin
 from . import hypertalk as ht
 from .hypertalk import Obj
-from .model import Content, read_xml, write_xml
+from .model import BUTTON_STYLES, FIELD_STYLES, STYLE_LABELS, Content, read_xml, write_xml
 from .stackimport import import_stack
 
 ZOOMS = [1.0, 1.5, 2.0, 3.0, 4.0]
@@ -170,10 +170,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             b.set_action_target_value(GLib.Variant.new_string(name))
             tools.append(b)
         bar.pack_start(tools)
-        addm = Gio.Menu()
-        addm.append(_("New Button"), "win.new-button")
-        addm.append(_("New Field"), "win.new-field")
-        self.add_btn = Gtk.MenuButton(icon_name="list-add-symbolic", menu_model=addm,
+        self.add_btn = Gtk.MenuButton(icon_name="list-add-symbolic", popover=self._part_palette(),
                                       tooltip_text=_("New Button") + " / " + _("New Field"))
         bar.pack_start(self.add_btn)
         delb = Gtk.Button(icon_name="edit-delete-symbolic", tooltip_text=_("Delete"))
@@ -330,6 +327,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
 
     def _on_tool(self, action, value):
         action.set_state(value)
+        self.view.placing = None
         self.view.set_tool(value.get_string())
         self._update_actions()
 
@@ -356,10 +354,48 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             self.encoding = enc
             self.reimport(enc)
 
-    def _new_part(self, ptype):
+    def _new_part(self, ptype, style=None):
         self.lookup_action("tool").change_state(GLib.Variant.new_string(ptype))
-        self.view.new_part(ptype)
+        self.view.new_part(ptype, style)
         self._update_actions()
+
+    def _part_palette(self):
+        """The styles of HCX's tool panel: click one, then click on the card to
+        place it (or drag it onto the card)."""
+        pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        for m in ("top", "bottom", "start", "end"):
+            getattr(box, "set_margin_" + m)(6)
+        hint = Gtk.Label(label=_("Click a style and then the place on the card, or drag the style onto the card."),
+                         wrap=True, max_width_chars=30, xalign=0, css_classes=["dim-label", "caption"])
+        box.append(hint)
+        for ptype, title, styles in (("button", _("Buttons"), BUTTON_STYLES),
+                                     ("field", _("Fields"), FIELD_STYLES)):
+            box.append(Gtk.Label(label=title, xalign=0, css_classes=["heading"], margin_top=6))
+            fb = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True,
+                             min_children_per_line=2, max_children_per_line=2)
+            for st in styles:
+                b = Gtk.Button(label=_(STYLE_LABELS[st]), css_classes=["flat"])
+                b.connect("clicked", lambda _b, t=ptype, s=st: self._start_placing(pop, t, s))
+                ds = Gtk.DragSource(actions=Gdk.DragAction.COPY)
+                ds.connect("prepare", lambda _src, _x, _y, t=ptype, s=st:
+                           Gdk.ContentProvider.new_for_value("%s%s:%s" % (NEW_PART_PREFIX, t, s)))
+                ds.connect("drag-begin", lambda _src, _drag: pop.popdown())
+                ds.connect("drag-end", lambda _src, _drag, _d: self._update_actions())
+                b.add_controller(ds)
+                fb.append(b)
+            box.append(fb)
+        pop.set_child(box)
+        return pop
+
+    def _start_placing(self, pop, ptype, style):
+        pop.popdown()
+        if self.script_busy() or self.stack is None:
+            return
+        self.lookup_action("tool").change_state(GLib.Variant.new_string(ptype))
+        self.view.placing = (ptype, style)
+        self.view.set_cursor_from_name("crosshair")
+        self.toast(_("Click on the card to place the new %s. Esc cancels.") % _(STYLE_LABELS[style]).lower())
 
     def set_tool_browse(self):
         self.lookup_action("tool").change_state(GLib.Variant.new_string("browse"))
@@ -388,6 +424,10 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             if keyval in (Gdk.KEY_Delete, Gdk.KEY_BackSpace):
                 self.view.delete_selected()
                 return True
+        if keyval == Gdk.KEY_Escape and self.view.placing:
+            self.view.placing = None
+            self.view.set_cursor_from_name("default")
+            return True
         if keyval == Gdk.KEY_Escape and tool != "browse":
             self.set_tool_browse()
             return True
@@ -1415,9 +1455,27 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             mf, path = self.source
             self.import_stack(mf, path, encoding=enc, force=True, keep_index=True)
 
+    def _window_showing(self, dir_path):
+        """Another window that already shows the stack imported to dir_path."""
+        want = os.path.realpath(dir_path or "")
+        app = self.get_application()
+        for w in (app.get_windows() if app else []):
+            if w is not self and isinstance(w, HCXWindow) and w.stack is not None and \
+                    os.path.realpath(w.stack.dir_path or "") == want:
+                return w
+        return None
+
     def _show_stack(self, st, extra, go_first=True, from_script=False):
         self._loading = False
         self.spinner.stop()
+        if not from_script and self.stack is None and st.dir_path:
+            # like HCX: opening a stack that is already open brings its window forward
+            other = self._window_showing(st.dir_path)
+            if other is not None:
+                other.present()
+                other.toast(_("This stack is already open."))
+                self.close()
+                return
         keep = False
         first = self.stack is None
         if self.stack is not None:

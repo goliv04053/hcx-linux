@@ -5,7 +5,7 @@ memory and redraw the card."""
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from .i18n import _
-from .model import BUTTON_STYLES, FIELD_STYLES
+from .model import BUTTON_STYLES, FIELD_STYLES, STYLE_LABELS
 from .render import MAC_FONT_IDS
 
 ALIGNS = ["left", "center", "right"]
@@ -103,6 +103,7 @@ class Inspector(Gtk.Box):
             self._changed()
         r.connect("notify::active", changed)
         group.add(r)
+        return r
 
     def spin(self, group, title, getter, setter, lo, hi):
         r = Adw.SpinRow.new_with_range(lo, hi, 1)
@@ -166,13 +167,20 @@ class Inspector(Gtk.Box):
             self.info(g, _("Last modified by"), "HyperCard " + st.modified_by)
         self.info(g, _("Text encoding"), {"mac_roman": "Mac Roman", "shift_jis": "Shift-JIS"}.get(st.encoding, st.encoding))
         self.info(g, _("User level"), st.user_level)
-        if st.cant_modify:
-            self.info(g, _("Can't modify"), "✓")
         if st.private_access:
             self.info(g, _("Private access"), "✓")
         if st.source_path:
             self.info(g, _("Original file"), st.source_path)
         page.add(g)
+        # the stack's own flags, editable as in HCX's Stack Info panel
+        go = Adw.PreferencesGroup(title=_("Options"))
+        self.switch(go, _("Can't modify"), st, "cant_modify")
+        self.switch(go, _("Can't delete"), st, "cant_delete")
+        r = self.switch(go, _("Can't abort"), st, "cant_abort")
+        r.set_subtitle(_("Esc still stops a script in HCX."))
+        self.switch(go, _("Can't peek"), st, "cant_peek")
+        self.switch(go, _("Resizable window"), st, "resizable")
+        page.add(go)
         counts = {}
         for m in st.media:
             counts[m["type"]] = counts.get(m["type"], 0) + 1
@@ -244,8 +252,9 @@ class Inspector(Gtk.Box):
         self.info(g, _("ID"), p.id)
         num = [q for q in layer.parts if q.type == p.type].index(p) + 1
         self.info(g, _("Number"), num)
+        self.info(g, _("Part number"), layer.parts.index(p) + 1)
         styles = BUTTON_STYLES if is_btn else FIELD_STYLES
-        self.combo(g, _("Style"), styles, styles, p, "style")
+        self.combo(g, _("Style"), styles, [_(STYLE_LABELS[s]) for s in styles], p, "style")
         self.switch(g, _("Visible"), p, "visible")
         if is_btn:
             self.switch(g, _("Enabled"), p, "enabled")
@@ -264,6 +273,10 @@ class Inspector(Gtk.Box):
             self.switch(g, _("Fixed line height"), p, "fixed_line_height")
             self.switch(g, _("Show lines"), p, "show_lines")
             self.switch(g, _("Wide margins"), p, "wide_margins")
+            self.switch(g, _("Auto tab"), p, "auto_tab")
+            self.switch(g, _("Auto select"), p, "auto_select")
+            self.switch(g, _("Multiple lines"), p, "multiple_lines")
+            self.switch(g, _("Don't search"), p, "dont_search")
         page.add(g)
 
         g2 = Adw.PreferencesGroup(title=_("Position and Size"))

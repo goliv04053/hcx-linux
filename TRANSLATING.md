@@ -6,7 +6,7 @@ HCX's interface is in English, with translations in `hcx/locale/`:
 |---|---|---|
 | Português (Brasil) | `pt_BR.po` | complete |
 | Español | `es.po` | complete |
-| 日本語 | `ja.po` | partial (menus from the original HCX) |
+| 日本語 | `ja.po` | complete (HyperCard J terms, like the original HCX) |
 
 Anyone can add a language or improve one. The files are standard gettext
 `.po` files, so you can use any translation editor (Poedit, Gtranslator,

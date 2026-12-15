@@ -5,9 +5,18 @@ import os
 import re
 import xml.etree.ElementTree as ET
 
+from .i18n import N_
+
 BUTTON_STYLES = ["standard", "transparent", "opaque", "rectangle", "shadow", "roundrect",
                  "default", "oval", "popup", "checkbox", "radio"]
 FIELD_STYLES = ["transparent", "opaque", "rectangle", "shadow", "scrolling"]
+# Names shown for the styles (translated with i18n._ where shown).
+STYLE_LABELS = {
+    "standard": N_("Standard"), "transparent": N_("Transparent"), "opaque": N_("Opaque"),
+    "rectangle": N_("Rectangle"), "shadow": N_("Shadow"), "roundrect": N_("Round rect"),
+    "default": N_("Default"), "oval": N_("Oval"), "popup": N_("Pop-up"), "checkbox": N_("Check box"),
+    "radio": N_("Radio button"), "scrolling": N_("Scrolling"),
+}
 TEXT_STYLES = ["bold", "italic", "underline", "outline", "shadow", "condensed", "extend", "group"]
 
 
