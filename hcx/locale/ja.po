@@ -7,15 +7,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 
-#: hcx/app.py:101
-msgid "The new language is used after HCX restarts."
-msgstr "新しい言語は HCX の再起動後に使われます。"
+#: hcx/app.py:120 hcx/prefs.py:69
+msgid "The new language is used after HCX restarts"
+msgstr "新しい言語は HCX の再起動後に使われます"
 
-#: hcx/app.py:102
+#: hcx/app.py:121 hcx/prefs.py:70
 msgid "Restart Now"
 msgstr "今すぐ再起動"
 
-#: hcx/app.py:123
+#: hcx/app.py:142
 msgid "A HyperCard stack reader for Linux"
 msgstr "Linux 用 HyperCard スタックリーダー"
 
@@ -23,295 +23,295 @@ msgstr "Linux 用 HyperCard スタックリーダー"
 msgid "(no script)"
 msgstr "（スクリプトなし）"
 
-#: hcx/inspector.py:52
+#: hcx/inspector.py:55
 msgid "Object"
 msgstr "オブジェクト"
 
-#: hcx/inspector.py:52 hcx/inspector.py:250
+#: hcx/inspector.py:55 hcx/inspector.py:260
 msgid "Card"
 msgstr "カード"
 
-#: hcx/inspector.py:53 hcx/inspector.py:250
+#: hcx/inspector.py:56 hcx/inspector.py:260
 msgid "Background"
 msgstr "バックグラウンド"
 
-#: hcx/inspector.py:53
+#: hcx/inspector.py:56
 msgid "Stack"
 msgstr "スタック"
 
-#: hcx/inspector.py:135
+#: hcx/inspector.py:144
 msgid "Script"
 msgstr "スクリプト"
 
-#: hcx/inspector.py:160 hcx/inspector.py:225
+#: hcx/inspector.py:169 hcx/inspector.py:235 hcx/prefs.py:94
 msgid "Cards"
 msgstr "カード"
 
-#: hcx/inspector.py:161
+#: hcx/inspector.py:170
 msgid "Backgrounds"
 msgstr "バックグラウンド"
 
-#: hcx/inspector.py:162
+#: hcx/inspector.py:171
 msgid "Card Size"
 msgstr "カードのサイズ"
 
-#: hcx/inspector.py:163
+#: hcx/inspector.py:172
 msgid "Format"
 msgstr "フォーマット"
 
-#: hcx/inspector.py:165
+#: hcx/inspector.py:174
 msgid "Created by"
 msgstr "作成"
 
-#: hcx/inspector.py:167
+#: hcx/inspector.py:176
 msgid "Last modified by"
 msgstr "最終変更"
 
-#: hcx/inspector.py:168
+#: hcx/inspector.py:177
 msgid "Text encoding"
 msgstr "テキストエンコーディング"
 
-#: hcx/inspector.py:169
+#: hcx/inspector.py:178
 msgid "User level"
 msgstr "ユーザレベル"
 
-#: hcx/inspector.py:171
+#: hcx/inspector.py:180
 msgid "Private access"
 msgstr "プライベートアクセス"
 
-#: hcx/inspector.py:173
+#: hcx/inspector.py:182
 msgid "Original file"
 msgstr "元のファイル"
 
-#: hcx/inspector.py:176
+#: hcx/inspector.py:185
 msgid "Options"
 msgstr "オプション"
 
-#: hcx/inspector.py:177
+#: hcx/inspector.py:186
 msgid "Can't modify"
 msgstr "変更不可"
 
-#: hcx/inspector.py:178 hcx/inspector.py:227
+#: hcx/inspector.py:187 hcx/inspector.py:237
 msgid "Can't delete"
 msgstr "削除不可"
 
-#: hcx/inspector.py:179
+#: hcx/inspector.py:188
 msgid "Can't abort"
 msgstr "中断不可"
 
-#: hcx/inspector.py:180
+#: hcx/inspector.py:189
 msgid "Esc still stops a script in HCX."
 msgstr "HCX では Esc キーでスクリプトを停止できます。"
 
-#: hcx/inspector.py:181
+#: hcx/inspector.py:190
 msgid "Can't peek"
 msgstr "強調表示不可"
 
-#: hcx/inspector.py:182
+#: hcx/inspector.py:191
 msgid "Resizable window"
 msgstr "ウインドウサイズ可変"
 
-#: hcx/inspector.py:188
+#: hcx/inspector.py:197
 msgid "Resources"
 msgstr "リソース"
 
-#: hcx/inspector.py:189
+#: hcx/inspector.py:198
 msgid "Icons"
 msgstr "アイコン"
 
-#: hcx/inspector.py:189 hcx/inspector.py:196
+#: hcx/inspector.py:198 hcx/inspector.py:205
 msgid "Sounds"
 msgstr "サウンド"
 
-#: hcx/inspector.py:189
+#: hcx/inspector.py:198
 msgid "Pictures"
 msgstr "ピクチャ"
 
-#: hcx/inspector.py:190
+#: hcx/inspector.py:199
 msgid "Externals (XCMD/XFCN)"
 msgstr "外部コマンド（XCMD/XFCN）"
 
-#: hcx/inspector.py:202
+#: hcx/inspector.py:211 hcx/inspector.py:212
 msgid "Play"
 msgstr "再生"
 
-#: hcx/inspector.py:207
+#: hcx/inspector.py:217
 msgid "compressed sound, not converted"
 msgstr "圧縮サウンド、未変換"
 
-#: hcx/inspector.py:218 hcx/inspector.py:251
+#: hcx/inspector.py:228 hcx/inspector.py:261
 msgid "Name"
 msgstr "名前"
 
-#: hcx/inspector.py:219 hcx/inspector.py:252
+#: hcx/inspector.py:229 hcx/inspector.py:262
 msgid "ID"
 msgstr "ID"
 
-#: hcx/inspector.py:222
+#: hcx/inspector.py:232
 msgid "Marked"
 msgstr "マーク"
 
-#: hcx/inspector.py:226
+#: hcx/inspector.py:236
 msgid "Show picture"
 msgstr "ピクチャを表示"
 
-#: hcx/inspector.py:228 hcx/inspector.py:279
+#: hcx/inspector.py:238 hcx/inspector.py:289
 msgid "Don't search"
 msgstr "検索しない"
 
-#: hcx/inspector.py:230
+#: hcx/inspector.py:240
 msgid "Parts"
 msgstr "パーツ"
 
-#: hcx/inspector.py:230 hcx/window.py:167 hcx/window.py:372
+#: hcx/inspector.py:240 hcx/window.py:182 hcx/window.py:428
 msgid "Buttons"
 msgstr "ボタン"
 
-#: hcx/inspector.py:231 hcx/window.py:167 hcx/window.py:373
+#: hcx/inspector.py:241 hcx/window.py:182 hcx/window.py:429
 msgid "Fields"
 msgstr "フィールド"
 
-#: hcx/inspector.py:242
+#: hcx/inspector.py:252
 msgid "Select a button or field with the Button or Field tool."
 msgstr "ボタンツールまたはフィールドツールでボタンかフィールドを選択してください。"
 
-#: hcx/inspector.py:249
+#: hcx/inspector.py:259
 msgid "Button"
 msgstr "ボタン"
 
-#: hcx/inspector.py:249
+#: hcx/inspector.py:259
 msgid "Field"
 msgstr "フィールド"
 
-#: hcx/inspector.py:254 hcx/inspector.py:221
+#: hcx/inspector.py:264 hcx/inspector.py:231
 msgid "Number"
 msgstr "番号"
 
-#: hcx/inspector.py:255
+#: hcx/inspector.py:265
 msgid "Part number"
 msgstr "パーツ番号"
 
-#: hcx/inspector.py:257
+#: hcx/inspector.py:267
 msgid "Style"
 msgstr "スタイル"
 
-#: hcx/inspector.py:258
+#: hcx/inspector.py:268
 msgid "Visible"
 msgstr "見えるように"
 
-#: hcx/inspector.py:260
+#: hcx/inspector.py:270
 msgid "Enabled"
 msgstr "使えるように"
 
-#: hcx/inspector.py:261
+#: hcx/inspector.py:271
 msgid "Show name"
 msgstr "名前を表示"
 
-#: hcx/inspector.py:262
+#: hcx/inspector.py:272
 msgid "Auto highlight"
 msgstr "オートハイライト"
 
-#: hcx/inspector.py:263
+#: hcx/inspector.py:273
 msgid "Highlight"
 msgstr "ハイライト"
 
-#: hcx/inspector.py:265
+#: hcx/inspector.py:275
 msgid "Shared highlight"
 msgstr "ハイライトを共有"
 
-#: hcx/inspector.py:266
+#: hcx/inspector.py:276
 msgid "Family"
 msgstr "ファミリー"
 
-#: hcx/inspector.py:267
+#: hcx/inspector.py:277
 msgid "Icon"
 msgstr "アイコン"
 
-#: hcx/inspector.py:269
+#: hcx/inspector.py:279
 msgid "Lock text"
 msgstr "ロックテキスト"
 
-#: hcx/inspector.py:270
+#: hcx/inspector.py:280
 msgid "Don't wrap"
 msgstr "行を折り返さない"
 
-#: hcx/inspector.py:272
+#: hcx/inspector.py:282
 msgid "Shared text"
 msgstr "テキストを共有"
 
-#: hcx/inspector.py:273
+#: hcx/inspector.py:283
 msgid "Fixed line height"
 msgstr "行の高さを固定"
 
-#: hcx/inspector.py:274
+#: hcx/inspector.py:284
 msgid "Show lines"
 msgstr "行表示"
 
-#: hcx/inspector.py:275
+#: hcx/inspector.py:285
 msgid "Wide margins"
 msgstr "余白を広く"
 
-#: hcx/inspector.py:276
+#: hcx/inspector.py:286
 msgid "Auto tab"
 msgstr "自動タブ"
 
-#: hcx/inspector.py:277
+#: hcx/inspector.py:287
 msgid "Auto select"
 msgstr "自動的に選択"
 
-#: hcx/inspector.py:278
+#: hcx/inspector.py:288
 msgid "Multiple lines"
 msgstr "複数行"
 
-#: hcx/inspector.py:282
+#: hcx/inspector.py:292
 msgid "Position and Size"
 msgstr "位置とサイズ"
 
-#: hcx/inspector.py:293
+#: hcx/inspector.py:303
 msgid "Left"
 msgstr "左"
 
-#: hcx/inspector.py:294
+#: hcx/inspector.py:304
 msgid "Top"
 msgstr "上"
 
-#: hcx/inspector.py:295
+#: hcx/inspector.py:305
 msgid "Width"
 msgstr "幅"
 
-#: hcx/inspector.py:296
+#: hcx/inspector.py:306
 msgid "Height"
 msgstr "高さ"
 
-#: hcx/inspector.py:299
+#: hcx/inspector.py:309
 msgid "Text"
 msgstr "テキスト"
 
-#: hcx/inspector.py:303
+#: hcx/inspector.py:313
 msgid "Font"
 msgstr "フォント"
 
-#: hcx/inspector.py:304
+#: hcx/inspector.py:314
 msgid "Size"
 msgstr "サイズ"
 
-#: hcx/inspector.py:305
+#: hcx/inspector.py:315
 msgid "Line height"
 msgstr "行の高さ"
 
-#: hcx/inspector.py:306
+#: hcx/inspector.py:316
 msgid "Alignment"
 msgstr "行揃え"
 
-#: hcx/inspector.py:306
+#: hcx/inspector.py:316
 msgid "Align left"
 msgstr "左揃え"
 
-#: hcx/inspector.py:306
+#: hcx/inspector.py:316
 msgid "Center"
 msgstr "中央揃え"
 
-#: hcx/inspector.py:306
+#: hcx/inspector.py:316
 msgid "Align right"
 msgstr "右揃え"
 
@@ -363,15 +363,163 @@ msgstr "ラジオボタン"
 msgid "Scrolling"
 msgstr "スクロール"
 
-#: hcx/scriptui.py:76 hcx/scriptui.py:97 hcx/window.py:1156 hcx/window.py:1408
+#: hcx/prefs.py:50 hcx/prefs.py:90 hcx/window.py:166
+msgid "Preferences"
+msgstr "環境設定"
+
+#: hcx/prefs.py:52 hcx/prefs.py:57
+msgid "Language"
+msgstr "言語"
+
+#: hcx/prefs.py:53
+msgid "The language of HCX’s own windows and menus. Stacks keep their own text."
+msgstr "HCX 自体のウインドウとメニューの言語です。スタックの文字はそのままです。"
+
+#: hcx/prefs.py:56
+msgid "System Default"
+msgstr "システムの設定"
+
+#: hcx/prefs.py:85 hcx/prefs.py:51
+msgid "General"
+msgstr "一般"
+
+#: hcx/prefs.py:86
+msgid "Open Stack"
+msgstr "スタックを開く"
+
+#: hcx/prefs.py:87 hcx/window.py:147
+msgid "New Window"
+msgstr "新規ウインドウ"
+
+#: hcx/prefs.py:88
+msgid "Close Window"
+msgstr "ウインドウを閉じる"
+
+#: hcx/prefs.py:89
+msgid "Quit"
+msgstr "終了"
+
+#: hcx/prefs.py:91 hcx/window.py:167
+msgid "Keyboard Shortcuts"
+msgstr "キーボードショートカット"
+
+#: hcx/prefs.py:92 hcx/window.py:170
+msgid "Main Menu"
+msgstr "メインメニュー"
+
+#: hcx/prefs.py:95 hcx/window.py:133
+msgid "Previous Card"
+msgstr "前のカード"
+
+#: hcx/prefs.py:96 hcx/window.py:134
+msgid "Next Card"
+msgstr "次のカード"
+
+#: hcx/prefs.py:97
+msgid "First Card"
+msgstr "最初のカード"
+
+#: hcx/prefs.py:98
+msgid "Last Card"
+msgstr "最後のカード"
+
+#: hcx/prefs.py:99
+msgid "Back"
+msgstr "戻る"
+
+#: hcx/prefs.py:100
+msgid "Forward"
+msgstr "進む"
+
+#: hcx/prefs.py:102
+msgid "Find and Export"
+msgstr "検索と書き出し"
+
+#: hcx/prefs.py:103
+msgid "Find"
+msgstr "検索"
+
+#: hcx/prefs.py:104 hcx/window.py:288
+msgid "Find Next"
+msgstr "次を検索"
+
+#: hcx/prefs.py:105 hcx/window.py:285
+msgid "Find Previous"
+msgstr "前を検索"
+
+#: hcx/prefs.py:106 hcx/window.py:148
+msgid "Save Changes"
+msgstr "変更を保存"
+
+#: hcx/prefs.py:107
+msgid "Print Card"
+msgstr "カードをプリント"
+
+#: hcx/prefs.py:108 hcx/window.py:153
+msgid "Copy Card as Image"
+msgstr "カードを画像としてコピー"
+
+#: hcx/prefs.py:110
+msgid "View"
+msgstr "表示"
+
+#: hcx/prefs.py:111 hcx/window.py:203
+msgid "Zoom In"
+msgstr "拡大"
+
+#: hcx/prefs.py:112 hcx/window.py:199
+msgid "Zoom Out"
+msgstr "縮小"
+
+#: hcx/prefs.py:113 hcx/window.py:201
+msgid "Normal Size"
+msgstr "実寸"
+
+#: hcx/prefs.py:114 hcx/window.py:173
+msgid "Inspector"
+msgstr "情報"
+
+#: hcx/prefs.py:116
+msgid "Editing"
+msgstr "編集"
+
+#: hcx/prefs.py:117
+msgid "Browse Tool"
+msgstr "ブラウズツール"
+
+#: hcx/prefs.py:118 hcx/window.py:195
+msgid "Edit Background"
+msgstr "バックグラウンドを編集"
+
+#: hcx/prefs.py:119
+msgid "Move Button or Field"
+msgstr "ボタンやフィールドを移動"
+
+#: hcx/prefs.py:120
+msgid "Move by 10 Points"
+msgstr "10 ポイント移動"
+
+#: hcx/prefs.py:121 hcx/window.py:192
+msgid "Delete Button or Field"
+msgstr "ボタンやフィールドを削除"
+
+#: hcx/prefs.py:122 hcx/window.py:470
+msgid "Undo"
+msgstr "取り消す"
+
+#: hcx/prefs.py:123
+msgid "Stop Script"
+msgstr "スクリプトを停止"
+
+#: hcx/scriptui.py:76 hcx/scriptui.py:97 hcx/window.py:1323 hcx/window.py:1660 hcx/window.py:248
 msgid "Cancel"
 msgstr "キャンセル"
 
-#: hcx/scriptui.py:77 hcx/scriptui.py:98 hcx/window.py:1276
+#: hcx/scriptui.py:77 hcx/scriptui.py:98
 msgid "OK"
 msgstr "OK"
 
-#: hcx/scriptui.py:353 hcx/window.py:1158
+#: hcx/scriptui.py:353 hcx/window.py:1325
 msgid "Save"
 msgstr "保存"
 
@@ -379,294 +527,346 @@ msgstr "保存"
 msgid "Open"
 msgstr "開く"
 
-#: hcx/scriptui.py:367 hcx/window.py:1229
+#: hcx/scriptui.py:367 hcx/window.py:1421
 msgid "All files"
 msgstr "すべてのファイル"
 
-#: hcx/scriptui.py:463
+#: hcx/scriptui.py:463 hcx/window.py:1519
 msgid "Close"
 msgstr "閉じる"
 
-#: hcx/window.py:24
+#: hcx/window.py:25
 msgid "Reading resources…"
 msgstr "リソースを読み込んでいます…"
 
-#: hcx/window.py:24
+#: hcx/window.py:25
 msgid "Reading backgrounds…"
 msgstr "バックグラウンドを読み込んでいます…"
 
-#: hcx/window.py:25
+#: hcx/window.py:26
 msgid "Reading cards…"
 msgstr "カードを読み込んでいます…"
 
-#: hcx/window.py:25
+#: hcx/window.py:26
 msgid "Writing package…"
 msgstr "パッケージを書き込んでいます…"
 
-#: hcx/window.py:25
+#: hcx/window.py:26
 msgid "Loading…"
 msgstr "読み込んでいます…"
 
-#: hcx/window.py:111
-msgid "First Card"
-msgstr "最初のカード"
-
-#: hcx/window.py:112
-msgid "Previous Card"
-msgstr "前のカード"
-
-#: hcx/window.py:113
-msgid "Next Card"
-msgstr "次のカード"
-
-#: hcx/window.py:114
-msgid "Last Card"
-msgstr "最後のカード"
-
-#: hcx/window.py:126 hcx/window.py:107 hcx/window.py:218 hcx/window.py:1227
+#: hcx/window.py:127 hcx/window.py:238 hcx/window.py:1419
 msgid "Open Stack…"
 msgstr "スタックを開く…"
 
-#: hcx/window.py:127
-msgid "New Window"
-msgstr "新規ウインドウ"
-
-#: hcx/window.py:128
-msgid "Save Changes"
-msgstr "変更を保存"
-
-#: hcx/window.py:131
+#: hcx/window.py:151
 msgid "Find…"
 msgstr "検索…"
 
-#: hcx/window.py:132
+#: hcx/window.py:152
 msgid "Print Card…"
 msgstr "カードをプリント…"
 
-#: hcx/window.py:133
-msgid "Copy Card as Image"
-msgstr "カードを画像としてコピー"
-
-#: hcx/window.py:134 hcx/window.py:1065
+#: hcx/window.py:154 hcx/window.py:1231
 msgid "Export Card as PNG…"
 msgstr "カードを PNG で書き出す…"
 
-#: hcx/window.py:138
+#: hcx/window.py:158
 msgid "Automatic"
 msgstr "自動"
 
-#: hcx/window.py:139
+#: hcx/window.py:159
 msgid "Western (Mac Roman)"
 msgstr "欧文（Mac Roman）"
 
-#: hcx/window.py:140
+#: hcx/window.py:160
 msgid "Japanese (Shift-JIS)"
 msgstr "日本語（Shift-JIS）"
 
-#: hcx/window.py:141
+#: hcx/window.py:161
 msgid "Text Encoding"
 msgstr "テキストエンコーディング"
 
-#: hcx/window.py:142
+#: hcx/window.py:162
 msgid "Reimport Stack"
 msgstr "スタックを読み込み直す"
 
-#: hcx/window.py:143 hcx/window.py:1541
+#: hcx/window.py:163 hcx/window.py:1795
 msgid "Export Package…"
 msgstr "パッケージを書き出す…"
 
-#: hcx/window.py:146
-msgid "System Default"
-msgstr "システムの設定"
-
-#: hcx/window.py:150
-msgid "Language"
-msgstr "言語"
-
-#: hcx/window.py:153
+#: hcx/window.py:168
 msgid "About HCX"
 msgstr "HCXについて"
 
-#: hcx/window.py:154
-msgid "Quit"
-msgstr "終了"
-
-#: hcx/window.py:156
-msgid "Menu"
-msgstr "メニュー"
-
-#: hcx/window.py:159
-msgid "Inspector"
-msgstr "情報"
-
-#: hcx/window.py:167
+#: hcx/window.py:182
 msgid "Browse"
 msgstr "ブラウズ"
 
-#: hcx/window.py:174
-msgid "New Field"
-msgstr "新規フィールド"
+#: hcx/window.py:189
+msgid "New Button or Field"
+msgstr "新規ボタン・フィールド"
 
-#: hcx/window.py:174
-msgid "New Button"
-msgstr "新規ボタン"
-
-#: hcx/window.py:176
-msgid "Delete"
-msgstr "削除"
-
-#: hcx/window.py:179
-msgid "Edit Background"
-msgstr "バックグラウンドを編集"
-
-#: hcx/window.py:183 hcx/window.py:185 hcx/window.py:187
-msgid "Zoom"
-msgstr "ズーム"
-
-#: hcx/window.py:216
+#: hcx/window.py:236
 msgid "Open a HyperCard Stack"
 msgstr "HyperCardスタックを開いてください"
 
-#: hcx/window.py:217
+#: hcx/window.py:237
 msgid "Drop a stack here, or open a stack file, a MacBinary/BinHex/AppleDouble file or an HFS disk image (.img, .dsk, .image)."
 msgstr "スタックをここにドロップするか、スタックファイル、MacBinary／BinHex／AppleDouble ファイル、HFS ディスクイメージ（.img、.dsk、.image）を開いてください。"
 
-#: hcx/window.py:245
-msgid "Find in all cards"
-msgstr "すべてのカードを検索"
+#: hcx/window.py:256
+msgid "Open Another Stack…"
+msgstr "別のスタックを開く…"
 
-#: hcx/window.py:251
-msgid "Find Next"
-msgstr "次を検索"
+#: hcx/window.py:279
+msgid "Find in all cards…"
+msgstr "すべてのカードを検索…"
 
-#: hcx/window.py:369
+#: hcx/window.py:425
 msgid "Click a style and then the place on the card, or drag the style onto the card."
 msgstr "スタイルをクリックしてからカード上の位置をクリックするか、スタイルをカードにドラッグしてください。"
 
-#: hcx/window.py:398
-msgid "Click on the card to place the new %s. Esc cancels."
-msgstr "カードをクリックして新しい「%s」を置いてください。Esc キーで取り消します。"
+#: hcx/window.py:454
+msgid "Click the card to place the new %s, or press Esc to cancel"
+msgstr "カードをクリックして新しい「%s」を置いてください。Esc キーで取り消します"
 
-#: hcx/window.py:506
+#: hcx/window.py:469
+msgid "Button deleted"
+msgstr "ボタンを削除しました"
+
+#: hcx/window.py:469
+msgid "Field deleted"
+msgstr "フィールドを削除しました"
+
+#: hcx/window.py:492
+msgid "Editing the background"
+msgstr "バックグラウンドを編集中"
+
+#: hcx/window.py:493
+msgid "Done"
+msgstr "完了"
+
+#: hcx/window.py:497
+msgid "This stack is locked against changes"
+msgstr "このスタックは変更不可に設定されています"
+
+#: hcx/window.py:498
+msgid "Allow Changes"
+msgstr "変更を許可"
+
+#: hcx/window.py:636
 msgid "Card %d of %d"
 msgstr "カード %d / %d"
 
-#: hcx/window.py:717
-msgid "A script is running. Press Esc to stop it."
-msgstr "スクリプトを実行中です。Esc キーで停止できます。"
+#: hcx/window.py:847
+msgid "A script is running. Press Esc to stop it"
+msgstr "スクリプトを実行中です。Esc キーで停止します"
 
-#: hcx/window.py:1026
-msgid "“%s” was not found."
-msgstr "「%s」は見つかりませんでした。"
+#: hcx/window.py:1192
+msgid "“%s” was not found"
+msgstr "「%s」は見つかりませんでした"
 
-#: hcx/window.py:1060
-msgid "Card copied as image."
-msgstr "カードを画像としてコピーしました。"
+#: hcx/window.py:1226
+msgid "Card copied as image"
+msgstr "カードを画像としてコピーしました"
 
-#: hcx/window.py:1075
+#: hcx/window.py:1241
 msgid "Saved %s"
 msgstr "%s を保存しました"
 
-#: hcx/window.py:1096
+#: hcx/window.py:1262
 msgid "Printing needs PyGObject's cairo support (sudo dnf install python3-gobject)."
 msgstr "プリントには PyGObject の cairo サポートが必要です（sudo dnf install python3-gobject）。"
 
-#: hcx/window.py:1131
-msgid "Changes saved. They stay when you open this stack again."
-msgstr "変更を保存しました。このスタックを次に開いたときも残ります。"
+#: hcx/window.py:1262
+msgid "Could Not Print the Card"
+msgstr "カードをプリントできませんでした"
 
-#: hcx/window.py:1154
-msgid "Save changes?"
+#: hcx/window.py:1292
+msgid "Check that the stack’s folder can be written to."
+msgstr "スタックのフォルダに書き込めるか確認してください。"
+
+#: hcx/window.py:1292
+msgid "Could Not Save the Changes"
+msgstr "変更を保存できませんでした"
+
+#: hcx/window.py:1297
+msgid "Changes saved"
+msgstr "変更を保存しました"
+
+#: hcx/window.py:1321
+msgid "Save Changes?"
 msgstr "変更を保存しますか？"
 
-#: hcx/window.py:1155
+#: hcx/window.py:1322
 msgid "This stack has changes that were not saved."
 msgstr "このスタックには保存されていない変更があります。"
 
-#: hcx/window.py:1157
+#: hcx/window.py:1324
 msgid "Discard"
 msgstr "破棄"
 
-#: hcx/window.py:1218
-msgid "Press Ctrl+S to keep your changes."
-msgstr "変更を残すには Ctrl+S を押してください。"
+#: hcx/window.py:1410
+msgid "Press Ctrl+S to keep your changes"
+msgstr "変更を残すには Ctrl+S を押してください"
 
-#: hcx/window.py:1264
+#: hcx/window.py:1456
 msgid "Reading file…"
 msgstr "ファイルを読み込んでいます…"
 
-#: hcx/window.py:1287 hcx/window.py:1331
+#: hcx/window.py:1487
+msgid "Details"
+msgstr "詳細"
+
+#: hcx/window.py:1499
+msgid "Could Not Open the Stack"
+msgstr "スタックを開けませんでした"
+
+#: hcx/window.py:1531 hcx/window.py:1583
 msgid "No HyperCard stack was found in this file."
 msgstr "このファイルに HyperCard スタックは見つかりませんでした。"
 
-#: hcx/window.py:1309
+#: hcx/window.py:1557
 msgid "HFS+ (Mac OS Extended) disk images are not supported yet. Copy the stack out of the image first (for example with hfsplus or a Mac)."
 msgstr "HFS+（Mac OS 拡張）のディスクイメージにはまだ対応していません。先にスタックをイメージの外にコピーしてください（hfsplus や Mac を使うなど）。"
 
-#: hcx/window.py:1315 hcx/window.py:1312
-msgid "Could not open the stack: %s"
-msgstr "スタックを開けませんでした：%s"
+#: hcx/window.py:1564 hcx/window.py:1560
+msgid "The file may be damaged, or HCX can’t read this kind of file yet."
+msgstr "ファイルが壊れているか、HCX がまだこの種類のファイルを読めません。"
 
-#: hcx/window.py:1328
-msgid "No HyperCard stack could be extracted from this archive. Some files in it could not be read (%s)."
-msgstr "このアーカイブから HyperCard スタックを取り出せませんでした。読めないファイルがあります（%s）。"
+#: hcx/window.py:1580
+msgid "No HyperCard stack could be extracted from this archive. Some files in it could not be read."
+msgstr "このアーカイブから HyperCard スタックを取り出せませんでした。読めないファイルがあります。"
 
-#: hcx/window.py:1346
+#: hcx/window.py:1598
 msgid "This disk has Mac fonts (%s) and a Home stack."
 msgstr "このディスクには Mac のフォント（%s）とホームスタックがあります。"
 
-#: hcx/window.py:1348
+#: hcx/window.py:1600
 msgid "This disk has Mac fonts (%s)."
 msgstr "このディスクには Mac のフォント（%s）があります。"
 
-#: hcx/window.py:1350
+#: hcx/window.py:1602
 msgid "This disk has a Home stack."
 msgstr "このディスクにはホームスタックがあります。"
 
-#: hcx/window.py:1352
+#: hcx/window.py:1604
 msgid "Use Them"
 msgstr "使う"
 
-#: hcx/window.py:1352
+#: hcx/window.py:1604
 msgid "Use It"
 msgstr "使う"
 
-#: hcx/window.py:1359
+#: hcx/window.py:1611
 msgid "Copying the Mac fonts…"
 msgstr "Macのフォントをコピーしています…"
 
-#: hcx/window.py:1383
-msgid "%d Mac fonts copied to HCX. Stacks now use them."
-msgstr "Mac のフォントを %d 個 HCX にコピーしました。スタックで使われます。"
+#: hcx/window.py:1635
+msgid "%d Mac fonts copied to HCX for the stacks to use"
+msgstr "Mac のフォントを %d 個 HCX にコピーしました。スタックで使われます"
 
-#: hcx/window.py:1385
-msgid "HCX will use this Home stack for “go home”."
-msgstr "HCX は「go home」でこのホームスタックを使います。"
+#: hcx/window.py:1637
+msgid "HCX will use this Home stack for “go home”"
+msgstr "HCX は「go home」でこのホームスタックを使います"
 
-#: hcx/window.py:1387
-msgid "No fonts could be read."
-msgstr "フォントを読み込めませんでした。"
+#: hcx/window.py:1639
+msgid "No fonts could be read"
+msgstr "フォントを読み込めませんでした"
 
-#: hcx/window.py:1392
+#: hcx/window.py:1644
 msgid "This disk image contains several stacks."
 msgstr "このディスクイメージには複数のスタックがあります。"
 
-#: hcx/window.py:1393
+#: hcx/window.py:1645
 msgid "This archive contains several stacks."
 msgstr "このアーカイブには複数のスタックがあります。"
 
-#: hcx/window.py:1394
+#: hcx/window.py:1646
 msgid "Choose a Stack"
 msgstr "スタックを選択"
 
-#: hcx/window.py:1436
+#: hcx/window.py:1680
 msgid "Importing…"
 msgstr "読み込んでいます…"
 
-#: hcx/window.py:1476
-msgid "This stack is already open."
-msgstr "このスタックはすでに開いています。"
+#: hcx/window.py:1702
+msgid "%(done)d of %(total)d cards read"
+msgstr "%(total)d 枚中 %(done)d 枚のカードを読み込みました"
 
-#: hcx/window.py:1556
+#: hcx/window.py:1730
+msgid "This stack is already open"
+msgstr "このスタックはすでに開いています"
+
+#: hcx/window.py:1810
 msgid "Package exported to %s"
 msgstr "パッケージを %s に書き出しました"
+
+#: hcx/window.py:1812
+msgid "Check that the folder can be written to."
+msgstr "フォルダに書き込めるか確認してください。"
+
+#: hcx/window.py:1812
+msgid "Could Not Export the Package"
+msgstr "パッケージを書き出せませんでした"
+
+#~ msgid "The new language is used after HCX restarts."
+#~ msgstr "新しい言語は HCX の再起動後に使われます。"
+
+#~ msgid "Menu"
+#~ msgstr "メニュー"
+
+#~ msgid "New Field"
+#~ msgstr "新規フィールド"
+
+#~ msgid "New Button"
+#~ msgstr "新規ボタン"
+
+#~ msgid "Delete"
+#~ msgstr "削除"
+
+#~ msgid "Zoom"
+#~ msgstr "ズーム"
+
+#~ msgid "Find in all cards"
+#~ msgstr "すべてのカードを検索"
+
+#~ msgid "Click on the card to place the new %s. Esc cancels."
+#~ msgstr "カードをクリックして新しい「%s」を置いてください。Esc キーで取り消します。"
+
+#~ msgid "A script is running. Press Esc to stop it."
+#~ msgstr "スクリプトを実行中です。Esc キーで停止できます。"
+
+#~ msgid "“%s” was not found."
+#~ msgstr "「%s」は見つかりませんでした。"
+
+#~ msgid "Card copied as image."
+#~ msgstr "カードを画像としてコピーしました。"
+
+#~ msgid "Changes saved. They stay when you open this stack again."
+#~ msgstr "変更を保存しました。このスタックを次に開いたときも残ります。"
+
+#~ msgid "Save changes?"
+#~ msgstr "変更を保存しますか？"
+
+#~ msgid "Press Ctrl+S to keep your changes."
+#~ msgstr "変更を残すには Ctrl+S を押してください。"
+
+#~ msgid "Could not open the stack: %s"
+#~ msgstr "スタックを開けませんでした：%s"
+
+#~ msgid "No HyperCard stack could be extracted from this archive. Some files in it could not be read (%s)."
+#~ msgstr "このアーカイブから HyperCard スタックを取り出せませんでした。読めないファイルがあります（%s）。"
+
+#~ msgid "%d Mac fonts copied to HCX. Stacks now use them."
+#~ msgstr "Mac のフォントを %d 個 HCX にコピーしました。スタックで使われます。"
+
+#~ msgid "HCX will use this Home stack for “go home”."
+#~ msgstr "HCX は「go home」でこのホームスタックを使います。"
+
+#~ msgid "No fonts could be read."
+#~ msgstr "フォントを読み込めませんでした。"
+
+#~ msgid "This stack is already open."
+#~ msgstr "このスタックはすでに開いています。"

@@ -37,11 +37,11 @@ directly: there is nothing to compile.
    HCX_LANG=fr python3 -m hcx
    ```
 
-   You can also pick it in the app's menu, under **Language**. The menu lists
-   every `.po` file it finds.
+   You can also pick it in **Preferences** (Ctrl+,), under **Language**. The
+   list shows every `.po` file it finds.
 
 4. If your language is missing from `LANGUAGE_NAMES` in `hcx/i18n.py`, add
-   its name written in that language, so the menu shows "Français" instead
+   its name written in that language, so the list shows "Français" instead
    of "fr".
 
 5. Open a pull request with your `.po` file.

@@ -708,20 +708,38 @@ class CardView(Gtk.Fixed):
         return p
 
     def delete_selected(self):
+        """Delete the selected part; returns what restore_deleted needs to undo it."""
         p, layer = self.part_of(self.selected)
         if not p:
-            return False
+            return None
+        rec = {"stack": self.stack, "sel": self.selected, "part": p, "layer": layer,
+               "index": layer.parts.index(p), "content": layer.contents.get(p.id), "bg_contents": []}
         layer.parts.remove(p)
         layer.contents.pop(p.id, None)
         if self.selected[0] == "bg":
             for cd in self.stack.cards:
-                if cd.bg_id == layer.id:
-                    cd.bg_contents.pop(p.id, None)
+                if cd.bg_id == layer.id and p.id in cd.bg_contents:
+                    rec["bg_contents"].append((cd, cd.bg_contents.pop(p.id)))
         self.selected = None
         self.emit("selection-changed")
         self.emit("modified")
         self.refresh()
-        return True
+        return rec
+
+    def restore_deleted(self, rec):
+        p, layer = rec["part"], rec["layer"]
+        if p in layer.parts:
+            return
+        layer.parts.insert(min(rec["index"], len(layer.parts)), p)
+        if rec["content"] is not None:
+            layer.contents[p.id] = rec["content"]
+        for cd, content in rec["bg_contents"]:
+            cd.bg_contents[p.id] = content
+        if self.tool != "browse":
+            self.selected = rec["sel"]
+        self.emit("selection-changed")
+        self.emit("modified")
+        self.refresh()
 
     def nudge(self, dx, dy):
         p, _ = self.part_of(self.selected)

@@ -43,7 +43,7 @@ Se o AppImage reclamar de FUSE (raro no Fedora), rode `./HCX-x86_64.AppImage --a
 
 ## Idiomas
 
-A interface do HCX está em **português, inglês, espanhol e japonês** (o HCX original era em inglês e japonês). Ela segue o idioma do sistema. Para trocar sem mexer no sistema, use o menu ☰ → **Idioma**. A escolha fica salva e vale quando o programa reinicia, e o aviso que aparece já tem o botão "Reiniciar agora".
+A interface do HCX está em **português, inglês, espanhol e japonês** (o HCX original era em inglês e japonês). Ela segue o idioma do sistema. Para trocar sem mexer no sistema, use ☰ → **Preferências** (Ctrl+,) → **Idioma**. A escolha fica salva e vale quando o programa reinicia, e o aviso que aparece já tem o botão "Reiniciar agora".
 
 As traduções são arquivos `.po` comuns, na pasta `hcx/locale/`. Qualquer pessoa pode traduzir para outro idioma com o Poedit ou outro editor de traduções. O passo a passo, em inglês e português, está em [TRANSLATING.md](TRANSLATING.md).
 
@@ -65,17 +65,20 @@ Se você tiver um disco do Mac (por exemplo o CD do System 7.5.3, que a Apple di
 
 ## Como usar
 
-- **Navegar:** setas ← → (ou PageUp/PageDown, espaço), Home/End, Ctrl+1/2/3/4 (primeiro, anterior, próximo, último, como no HyperCard), botões no topo
-- **Voltar ao cartão anterior visitado:** Backspace ou Ctrl+Backspace
+- **Navegar:** setas ← → (ou PageUp/PageDown, espaço), Home/End ou Ctrl+Home/Ctrl+End (primeiro e último cartão), Ctrl+1/2/3/4 (primeiro, anterior, próximo, último, como no HyperCard), botões no topo
+- **Voltar e avançar pelos cartões visitados:** Alt+← e Alt+→, como num navegador (Backspace e Ctrl+Backspace também voltam)
+- **Atalhos de teclado:** ☰ → **Atalhos de teclado** (Ctrl+?) mostra todos
 - **Zoom:** Ctrl+ / Ctrl− / Ctrl+0, ou os botões no canto inferior direito
-- **Ferramentas (barra de baixo):** Navegar, Botões e Campos. Com Botões ou Campos você seleciona, arrasta, redimensiona pelos cantos, move com as setas (Shift = 10 px), apaga com Delete e cria objetos novos com o "+": escolha um dos 11 estilos de botão ou 5 de campo e clique no lugar do cartão (ou arraste o estilo até o cartão), como na paleta do HCX original. "Editar fundo" (Ctrl+B) mostra só o fundo.
-- **Inspetor (Ctrl+I):** propriedades da pilha, do fundo, do cartão e do objeto selecionado, incluindo os scripts HyperTalk (só para leitura). As opções da pilha (não pode modificar, não pode apagar, não pode interromper, não pode espiar) também se mudam por ali.
+- **Ferramentas (barra de baixo):** Navegar, Botões e Campos. Com Botões ou Campos você seleciona, arrasta, redimensiona pelos cantos, move com as setas (Shift = 10 px), apaga com Delete (o aviso tem **Desfazer**, e Ctrl+Z também desfaz) e cria objetos novos com o "+": escolha um dos 11 estilos de botão ou 5 de campo e clique no lugar do cartão (ou arraste o estilo até o cartão), como na paleta do HCX original. "Editar fundo" (Ctrl+B) mostra só o fundo, com uma faixa no topo e o botão **Concluir**. Numa pilha marcada como "não pode modificar", só a ferramenta Navegar funciona, e uma faixa no topo oferece **Permitir alterações**.
+- **Inspetor (F9 ou Ctrl+I):** propriedades da pilha, do fundo, do cartão e do objeto selecionado, incluindo os scripts HyperTalk (só para leitura). As opções da pilha (não pode modificar, não pode apagar, não pode interromper, não pode espiar) também se mudam por ali.
 - **Pilha já aberta:** abrir de novo uma pilha que já está numa janela traz essa janela para a frente
-- **Buscar (Ctrl+F):** procura o texto em todos os campos de todos os cartões, como o Find do HyperCard, e marca a palavra encontrada. Enter ou Ctrl+G vai para a próxima ocorrência.
+- **Buscar (Ctrl+F):** procura o texto em todos os campos de todos os cartões, como o Find do HyperCard, e marca a palavra encontrada. Enter ou Ctrl+G vai para a próxima ocorrência, e Shift+Ctrl+G volta para a anterior.
 - **Salvar (Ctrl+S):** guarda as edições (texto dos campos, botões e campos movidos, propriedades do inspetor). Elas continuam lá quando você abrir a pilha de novo. Ao fechar uma janela com alterações, o programa pergunta se quer salvar.
 - **Imprimir cartão (Ctrl+P)** pelo diálogo de impressão do GNOME (também serve para gerar PDF), **copiar o cartão como imagem** (Ctrl+Shift+C) e **exportar o cartão como PNG**
 - **Sons:** os sons da pilha tocam pelo sistema de som do Linux (GStreamer). Os sons comprimidos do Mac (MACE 3:1, MACE 6:1 e IMA 4:1), dentro da pilha ou em arquivos AIFF-C, são convertidos na hora. No inspetor, aba Pilha, há um botão para ouvir cada um.
-- **Menu:** codificação do texto (Automática, Mac Roman ou Shift-JIS para pilhas japonesas), reimportar, exportar pacote `.hcxs`, nova janela (Ctrl+N)
+- **Menu principal (☰ ou F10):** nova janela (Ctrl+N), codificação do texto (Automática, Mac Roman ou Shift-JIS para pilhas japonesas), reimportar, exportar pacote `.hcxs`, Preferências, Atalhos de teclado e Sobre
+- **Janela:** o HCX lembra o tamanho da janela e se ela estava maximizada. Ctrl+roda do mouse muda o zoom. Se uma pilha não abre, o motivo aparece na própria janela, com os detalhes técnicos em **Detalhes**, e a importação de uma pilha grande pode ser cancelada
+- **Padrão GNOME:** a moldura do programa segue o guia de interface do GNOME (HIG); o cartão continua com a cara do Mac
 
 ## HyperTalk e XCMDs
 
