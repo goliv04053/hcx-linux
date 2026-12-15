@@ -11,6 +11,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gtk, Pango
 from . import addcolor, macfiles, macsound
 from .cardview import NEW_PART_PREFIX, CardView
 from . import i18n
+from . import prefs
 from .i18n import N_, _
 from .inspector import Inspector
 from . import scriptui
@@ -69,10 +70,29 @@ def _sound_from_data(path):
         return path
 
 
+def icon_button(icon, tip, cls=Gtk.Button, **kw):
+    """An icon-only button with a tooltip and the same text as its accessible
+    name (a tooltip alone is only the description for screen readers)."""
+    b = cls(icon_name=icon, tooltip_text=tip, **kw)
+    b.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+    return b
+
+
+class _Cancelled(Exception):
+    pass
+
+
 class HCXWindow(Adw.ApplicationWindow, HostMixin):
     def __init__(self, app):
         super().__init__(application=app)
-        self.set_default_size(820, 640)
+        state = prefs.load_window_state()
+        self.set_default_size(state["width"], state["height"])
+        if state["maximized"]:
+            self.maximize()
+        self._size_saved = state["saved"]
+        self._undo = []             # deleted buttons and fields, newest last
+        self._load_gen = 0          # bumped by Cancel: a stale import result is ignored
+        self._pulse_id = 0
         self.set_title("HCX")
         self.stack = None
         self.index = 0
@@ -104,15 +124,15 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
 
         # header -----------------------------------------------------------------
         hb = Adw.HeaderBar()
-        open_btn = Gtk.Button(icon_name="document-open-symbolic", tooltip_text=_("Open Stack…"))
+        open_btn = icon_button("document-open-symbolic", _("Open Stack…"))
         open_btn.set_action_name("win.open")
         hb.pack_start(open_btn)
-        nav = Gtk.Box(css_classes=["linked"])
-        for icon, act, tip in (("go-first-symbolic", "win.first", _("First Card")),
-                               ("go-previous-symbolic", "win.prev", _("Previous Card")),
-                               ("go-next-symbolic", "win.next", _("Next Card")),
-                               ("go-last-symbolic", "win.last", _("Last Card"))):
-            b = Gtk.Button(icon_name=icon, tooltip_text=tip)
+        # HIG Header Bars: few controls, grouped with space (no "linked" in a header bar).
+        # First/Last Card stay on Home/End, Ctrl+Home/End and Ctrl+1/4.
+        nav = Gtk.Box(spacing=6, margin_start=6)
+        for icon, act, tip in (("go-previous-symbolic", "win.prev", _("Previous Card")),
+                               ("go-next-symbolic", "win.next", _("Next Card"))):
+            b = icon_button(icon, tip)
             b.set_action_name(act)
             nav.append(b)
         hb.pack_start(nav)
@@ -121,9 +141,9 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         self.wtitle = Adw.WindowTitle(title="HCX")
         hb.set_title_widget(self.wtitle)
 
+        # HIG Menus: at most 12 items, no Quit; Preferences, Keyboard Shortcuts and About last.
         menu = Gio.Menu()
         s1 = Gio.Menu()
-        s1.append(_("Open Stack…"), "win.open")
         s1.append(_("New Window"), "app.new-window")
         s1.append(_("Save Changes"), "win.save")
         menu.append_section(None, s1)
@@ -142,21 +162,15 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         s2.append(_("Reimport Stack"), "win.reimport")
         s2.append(_("Export Package…"), "win.export")
         menu.append_section(None, s2)
-        langs = Gio.Menu()
-        langs.append(_("System Default"), "app.language::")
-        for code in i18n.available_languages():
-            langs.append(i18n.language_name(code), "app.language::" + code)
-        s25 = Gio.Menu()
-        s25.append_submenu(_("Language"), langs)
-        menu.append_section(None, s25)
         s3 = Gio.Menu()
+        s3.append(_("Preferences"), "app.preferences")
+        s3.append(_("Keyboard Shortcuts"), "app.shortcuts")
         s3.append(_("About HCX"), "app.about")
-        s3.append(_("Quit"), "app.quit")
         menu.append_section(None, s3)
-        mb = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Menu"))
+        mb = icon_button("open-menu-symbolic", _("Main Menu"), Gtk.MenuButton, menu_model=menu)
         mb.set_primary(True)
         hb.pack_end(mb)
-        self.insp_btn = Gtk.ToggleButton(icon_name="sidebar-show-right-symbolic", tooltip_text=_("Inspector"))
+        self.insp_btn = icon_button("sidebar-show-right-symbolic", _("Inspector"), Gtk.ToggleButton)
         self.insp_btn.set_action_name("win.inspector")
         hb.pack_end(self.insp_btn)
         tv.add_top_bar(hb)
@@ -164,27 +178,29 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         # bottom tool bar -------------------------------------------------------------
         bar = Gtk.ActionBar()
         tools = Gtk.Box(css_classes=["linked"])
+        self.tool_btns = {}
         for name, label in (("browse", _("Browse")), ("button", _("Buttons")), ("field", _("Fields"))):
             b = Gtk.ToggleButton(label=label)
             b.set_action_name("win.tool")
             b.set_action_target_value(GLib.Variant.new_string(name))
             tools.append(b)
+            self.tool_btns[name] = b
         bar.pack_start(tools)
-        self.add_btn = Gtk.MenuButton(icon_name="list-add-symbolic", popover=self._part_palette(),
-                                      tooltip_text=_("New Button") + " / " + _("New Field"))
+        self.add_btn = icon_button("list-add-symbolic", _("New Button or Field"), Gtk.MenuButton,
+                                   popover=self._part_palette())
         bar.pack_start(self.add_btn)
-        delb = Gtk.Button(icon_name="edit-delete-symbolic", tooltip_text=_("Delete"))
+        delb = icon_button("edit-delete-symbolic", _("Delete Button or Field"))
         delb.set_action_name("win.delete-part")
         bar.pack_start(delb)
-        bgb = Gtk.ToggleButton(label=_("Edit Background"))
+        bgb = self.bg_btn = Gtk.ToggleButton(label=_("Edit Background"))
         bgb.set_action_name("win.bg-edit")
         bar.pack_start(bgb)
         zoom = Gtk.Box(css_classes=["linked"])
-        zo = Gtk.Button(icon_name="zoom-out-symbolic", tooltip_text=_("Zoom") + " −")
+        zo = icon_button("zoom-out-symbolic", _("Zoom Out"))
         zo.set_action_name("win.zoom-out")
-        self.zoom_lbl = Gtk.Button(label="100%", tooltip_text=_("Zoom") + " 100%")
+        self.zoom_lbl = Gtk.Button(label="100%", tooltip_text=_("Normal Size"))
         self.zoom_lbl.set_action_name("win.zoom-reset")
-        zi = Gtk.Button(icon_name="zoom-in-symbolic", tooltip_text=_("Zoom") + " +")
+        zi = icon_button("zoom-in-symbolic", _("Zoom In"))
         zi.set_action_name("win.zoom-in")
         for w in (zo, self.zoom_lbl, zi):
             zoom.append(w)
@@ -210,6 +226,10 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         self.scroller = Gtk.ScrolledWindow()
         self.scroller.set_child(frame)
         self.scroller.set_vexpand(True)
+        zscroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
+        zscroll.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        zscroll.connect("scroll", self._on_scroll_zoom)
+        self.scroller.add_controller(zscroll)
         self.card_overlay = Gtk.Overlay(child=self.scroller)
         self.card_overlay.connect("get-child-position", self._palette_position)
 
@@ -219,18 +239,32 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         wb.set_action_name("win.open")
         welcome.set_child(wb)
 
+        # loading: a progress bar only (HIG: a bar or a spinner, not both), with Cancel
         loading = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.CENTER,
                           halign=Gtk.Align.CENTER)
-        self.spinner = Gtk.Spinner(width_request=32, height_request=32)
-        self.load_title = Gtk.Label(css_classes=["title-2"])
-        self.load_label = Gtk.Label(css_classes=["dim-label"])
+        self.load_title = Gtk.Label(css_classes=["title-2"], wrap=True, justify=Gtk.Justification.CENTER)
         self.progress = Gtk.ProgressBar(width_request=280)
-        for w in (self.spinner, self.load_title, self.load_label, self.progress):
+        self.load_label = Gtk.Label(css_classes=["dim-label"])
+        cancel = Gtk.Button(label=_("Cancel"), halign=Gtk.Align.CENTER, css_classes=["pill"], margin_top=12)
+        cancel.connect("clicked", lambda b: self.cancel_loading())
+        for w in (self.load_title, self.progress, self.load_label, cancel):
             loading.append(w)
+
+        # a stack that could not be opened: said in the window, not in a dialog (HIG Dialogs)
+        self.error_page = Adw.StatusPage(icon_name="dialog-error-symbolic")
+        ebox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, halign=Gtk.Align.CENTER)
+        eb = Gtk.Button(label=_("Open Another Stack…"), halign=Gtk.Align.CENTER,
+                        css_classes=["pill", "suggested-action"])
+        eb.set_action_name("win.open")
+        ebox.append(eb)
+        self.error_details = self._details_expander()
+        ebox.append(self.error_details)
+        self.error_page.set_child(ebox)
 
         self.pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.pages.add_named(welcome, "welcome")
         self.pages.add_named(loading, "loading")
+        self.pages.add_named(self.error_page, "error")
         self.pages.add_named(self.card_overlay, "card")
 
         self.inspector = Inspector(self._on_inspector_change, self.play_sound)
@@ -242,19 +276,26 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         self.split.set_sidebar(self.inspector)
         self.split.connect("notify::show-sidebar", self._sidebar_toggled)
         # search bar (HyperCard's Find)
-        self.search_entry = Gtk.SearchEntry(placeholder_text=_("Find in all cards"), hexpand=True)
+        self.search_entry = Gtk.SearchEntry(placeholder_text=_("Find in all cards…"), hexpand=True)
         self.search_entry.connect("activate", lambda e: self.find_next(e.get_text()))
         self.search_entry.connect("search-changed", lambda e: setattr(self, "_search_pos", None))
         self.search_entry.connect("stop-search", lambda e: self._close_search())
         sbox = Gtk.Box(spacing=6)
         sbox.append(self.search_entry)
-        nb = Gtk.Button(icon_name="go-down-symbolic", tooltip_text=_("Find Next"))
+        pb = icon_button("go-up-symbolic", _("Find Previous"))
+        pb.connect("clicked", lambda b: self.find_previous(self.search_entry.get_text()))
+        sbox.append(pb)
+        nb = icon_button("go-down-symbolic", _("Find Next"))
         nb.connect("clicked", lambda b: self.find_next(self.search_entry.get_text()))
         sbox.append(nb)
         cl = Adw.Clamp(maximum_size=520, child=sbox)
         self.search_bar = Gtk.SearchBar(child=cl, show_close_button=True)
         self.search_bar.connect_entry(self.search_entry)
         tv.add_top_bar(self.search_bar)
+        # lasting states (HIG Banners): editing the background, a stack locked with Can't Modify
+        self.banner = Adw.Banner(revealed=False)
+        self.banner.connect("button-clicked", self._on_banner_button)
+        tv.add_top_bar(self.banner)
         tv.set_content(self.split)
         self.connect("close-request", self._on_close_request)
 
@@ -291,16 +332,19 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         add("next", lambda *a: self.go(self.index + 1))
         add("last", lambda *a: self.go(len(self.stack.cards) - 1 if self.stack else 0))
         add("back", lambda *a: self.go_back())
+        add("forward", lambda *a: self.go_forth())
+        add("undo", lambda *a: self.undo())
         add("zoom-in", lambda *a: self.step_zoom(1))
         add("zoom-out", lambda *a: self.step_zoom(-1))
         add("zoom-reset", lambda *a: self.set_zoom(1.0))
         add("new-button", lambda *a: self._new_part("button"))
         add("new-field", lambda *a: self._new_part("field"))
-        add("delete-part", lambda *a: self.view.delete_selected())
+        add("delete-part", lambda *a: self.delete_part())
         add("export", lambda *a: self.export_package())
         add("save", lambda *a: self.save())
         add("find", lambda *a: self.open_search())
         add("find-next", lambda *a: self.find_next(self.search_entry.get_text()))
+        add("find-previous", lambda *a: self.find_previous(self.search_entry.get_text()))
         add("print", lambda *a: self.print_card())
         add("copy-image", lambda *a: self.copy_image())
         add("export-png", lambda *a: self.export_png())
@@ -314,18 +358,32 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         has = self.stack is not None and not self._loading
         n = len(self.stack.cards) if self.stack else 0
         for name in ("first", "prev", "next", "last", "zoom-in", "zoom-out", "zoom-reset", "tool",
-                     "bg-edit", "new-button", "new-field", "export", "inspector", "find", "find-next",
+                     "bg-edit", "new-button", "new-field", "export", "inspector", "find", "find-next", "find-previous",
                      "print", "copy-image", "export-png"):
             self.lookup_action(name).set_enabled(has and (n > 0 or name in ("export", "inspector")))
         self.lookup_action("back").set_enabled(has and bool(self.history))
+        self.lookup_action("forward").set_enabled(has and bool(getattr(self, "forth", [])))
+        self.lookup_action("undo").set_enabled(has and bool(self._undo))
         self.lookup_action("save").set_enabled(has and self.dirty)
-        self.add_btn.set_sensitive(has and n > 0)
+        locked = has and self.stack.cant_modify
+        self.add_btn.set_sensitive(has and n > 0 and not locked)
+        # these buttons' sensitivity is set by hand (a locked stack only allows Browse),
+        # so it has to follow the actions' own rule too
+        for name in ("button", "field"):
+            self.tool_btns[name].set_sensitive(has and n > 0 and not locked)
+        self.bg_btn.set_sensitive(has and n > 0 and not locked)
+        for name in ("bg-edit", "new-button", "new-field"):
+            if locked:
+                self.lookup_action(name).set_enabled(False)
         self.toolbar_view.set_reveal_bottom_bars(self.stack is not None)
-        self.lookup_action("delete-part").set_enabled(has and self.view.selected is not None)
+        self.lookup_action("delete-part").set_enabled(has and self.view.selected is not None and not locked)
+        self._update_banner()
         self.lookup_action("reimport").set_enabled(self.source is not None and not self._loading)
         self.lookup_action("encoding").set_enabled(self.source is not None and not self._loading)
 
     def _on_tool(self, action, value):
+        if value.get_string() != "browse" and self.stack is not None and self.stack.cant_modify:
+            value = GLib.Variant.new_string("browse")
         action.set_state(value)
         self.view.placing = None
         self.view.set_tool(value.get_string())
@@ -395,10 +453,73 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         self.lookup_action("tool").change_state(GLib.Variant.new_string(ptype))
         self.view.placing = (ptype, style)
         self.view.set_cursor_from_name("crosshair")
-        self.toast(_("Click on the card to place the new %s. Esc cancels.") % _(STYLE_LABELS[style]).lower())
+        self.toast(_("Click the card to place the new %s, or press Esc to cancel") % _(STYLE_LABELS[style]).lower())
 
     def set_tool_browse(self):
         self.lookup_action("tool").change_state(GLib.Variant.new_string("browse"))
+
+    # -- deleting, with Undo instead of a confirmation (HIG Principles, Toasts) ---------------
+    def delete_part(self):
+        if self.stack is None or self.stack.cant_modify:
+            return
+        rec = self.view.delete_selected()
+        if not rec:
+            return
+        self._undo.append(rec)
+        del self._undo[:-20]
+        self._update_actions()
+        what = _("Button deleted") if rec["part"].type == "button" else _("Field deleted")
+        t = Adw.Toast(title=what, button_label=_("Undo"), timeout=8)
+        t.connect("button-clicked", lambda _t, r=rec: self.undo(r))
+        self.toasts.add_toast(t)
+
+    def undo(self, rec=None):
+        if not self._undo or self.stack is None:
+            return
+        if rec is None:
+            rec = self._undo[-1]
+        if rec not in self._undo:
+            return
+        self._undo.remove(rec)
+        if rec["stack"] is self.stack:
+            self.view.restore_deleted(rec)
+        self._update_actions()
+
+    def _update_banner(self):
+        st = self.stack
+        if st is None or self._loading:
+            self.banner.set_revealed(False)
+            return
+        if self.view.bg_only:
+            self.banner.set_title(_("Editing the background"))
+            self.banner.set_button_label(_("Done"))
+            self._banner_kind = "bg"
+            self.banner.set_revealed(True)
+        elif st.cant_modify:
+            self.banner.set_title(_("This stack is locked against changes"))
+            self.banner.set_button_label(_("Allow Changes"))
+            self._banner_kind = "locked"
+            self.banner.set_revealed(True)
+        else:
+            self.banner.set_revealed(False)
+
+    def _on_banner_button(self, banner):
+        kind = getattr(self, "_banner_kind", None)
+        if kind == "bg":
+            self.lookup_action("bg-edit").change_state(GLib.Variant.new_boolean(False))
+        elif kind == "locked" and self.stack is not None:
+            self.stack.cant_modify = False
+            self._on_modified()
+            if self.split.get_show_sidebar():
+                self.inspector.refresh()
+        self._update_actions()
+
+    def _on_scroll_zoom(self, ctl, dx, dy):
+        if not ctl.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK or self.stack is None:
+            return False
+        if dy:
+            self.step_zoom(-1 if dy > 0 else 1)
+        return True
 
     # -- keyboard -------------------------------------------------------------------------
     def _on_key(self, ctl, keyval, keycode, state):
@@ -411,7 +532,18 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         focus = self.get_focus()
         if isinstance(focus, (Gtk.Text, Gtk.TextView, Gtk.Editable)) or self.view.editing:
             return False
-        if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK):
+        if state & Gdk.ModifierType.CONTROL_MASK and not state & Gdk.ModifierType.ALT_MASK:
+            # keys that text fields use too, so they are not application accels (see app.WIN_ACCELS)
+            ctrl = {Gdk.KEY_z: self.undo, Gdk.KEY_Z: self.undo,
+                    Gdk.KEY_Home: lambda: self.go(0),
+                    Gdk.KEY_End: lambda: self.go(len(self.stack.cards) - 1),
+                    Gdk.KEY_BackSpace: self.go_back,
+                    Gdk.KEY_Tab: self.set_tool_browse, Gdk.KEY_ISO_Left_Tab: self.set_tool_browse}
+            if keyval in ctrl and not (keyval in (Gdk.KEY_z, Gdk.KEY_Z) and state & Gdk.ModifierType.SHIFT_MASK):
+                ctrl[keyval]()
+                return True
+            return False
+        if state & Gdk.ModifierType.ALT_MASK:
             return False
         tool = self.view.tool
         if tool != "browse" and self.view.selected:
@@ -422,7 +554,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
                 self._on_modified()
                 return True
             if keyval in (Gdk.KEY_Delete, Gdk.KEY_BackSpace):
-                self.view.delete_selected()
+                self.delete_part()
                 return True
         if keyval == Gdk.KEY_Escape and self.view.placing:
             self.view.placing = None
@@ -714,7 +846,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             self._script_t0 = now
         elif not self._stop_hint_shown and now - self._script_t0 > 4_000_000:
             self._stop_hint_shown = True
-            self.toast(_("A script is running. Press Esc to stop it."), timeout=5)
+            self.toast(_("A script is running. Press Esc to stop it"), timeout=5)
         self._pump()
 
     def mouse_is_down(self):
@@ -1010,20 +1142,56 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
                 start = off + 1 if (step == 0 and j == fi) else 0
                 pos = t.lower().find(q, start)
                 if pos >= 0:
-                    self._search_pos = (k, j, pos)
-                    self._found_index = k
-                    self.view.found = (key, pos, pos + len(text))
-                    if k != self.index:
-                        self.go(k)
-                    else:
-                        self.view.refresh()
-                    self._scroll_to_found(key, t, pos)
+                    self._show_search_hit(k, j, pos, key, t, text)
                     return
+        self._search_missed(text)
+
+    def find_previous(self, text):
+        """Shift+Ctrl+G: the same search, backwards."""
+        st = self.stack
+        if not st or not text:
+            return
+        q = text.lower()
+        n = len(st.cards)
+        ci, fi, off = self._search_pos if self._search_pos else (self.index, None, None)
+        for step in range(n + 1):
+            k = (ci - step) % n
+            card = st.cards[k]
+            if card.dont_search:
+                continue
+            fields = self._card_fields(card)
+            for j in range(len(fields) - 1, -1, -1):
+                key, t = fields[j]
+                end = len(t)
+                if step == 0 and fi is not None:
+                    if j > fi:
+                        continue
+                    if j == fi:
+                        end = off + len(q) - 1      # a match that starts before the current one
+                if end < len(q):
+                    continue
+                pos = t.lower().rfind(q, 0, end)
+                if pos >= 0:
+                    self._show_search_hit(k, j, pos, key, t, text)
+                    return
+        self._search_missed(text)
+
+    def _show_search_hit(self, k, j, pos, key, t, text):
+        self._search_pos = (k, j, pos)
+        self._found_index = k
+        self.view.found = (key, pos, pos + len(text))
+        if k != self.index:
+            self.go(k)
+        else:
+            self.view.refresh()
+        self._scroll_to_found(key, t, pos)
+
+    def _search_missed(self, text):
         self.view.found = None
         self.view.refresh()
         self._search_pos = None
         self.beep()
-        self.toast(_("“%s” was not found.") % text)
+        self.toast(_("“%s” was not found") % text)
 
     def _scroll_to_found(self, key, text, pos):
         p, layer = self.view.part_of(key)
@@ -1057,7 +1225,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         if not self.stack:
             return
         self.get_clipboard().set_texture(self.card_texture(1))
-        self.toast(_("Card copied as image."))
+        self.toast(_("Card copied as image"))
 
     def export_png(self):
         if not self.stack:
@@ -1093,7 +1261,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             try:
                 cr = ctx.get_cairo_context()
             except TypeError:  # PyGObject built without cairo support
-                GLib.idle_add(lambda: self._fail(_("Printing needs PyGObject's cairo support (sudo dnf install python3-gobject).")) and False)
+                GLib.idle_add(lambda: self._fail(_("Printing needs PyGObject's cairo support (sudo dnf install python3-gobject)."), heading=_("Could Not Print the Card")) and False)
                 return
             pw, ph = ctx.get_width(), ctx.get_height()
             f = min(pw / pb.get_width(), ph / pb.get_height())
@@ -1123,12 +1291,12 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         try:
             write_xml(self.stack, os.path.join(self.stack.dir_path, "_stack.xml"))
         except OSError as e:
-            self._fail(str(e))
+            self._fail(_("Check that the stack’s folder can be written to."), str(e), _("Could Not Save the Changes"))
             return False
         self.dirty = False
         self._update_title()
         self._update_actions()
-        self.toast(_("Changes saved. They stay when you open this stack again."))
+        self.toast(_("Changes saved"))
         return True
 
     def save_script_changes(self, keep=None):
@@ -1144,6 +1312,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             self._script_dirty.pop(key, None)
 
     def _on_close_request(self, win):
+        prefs.save_window_state(self)
         from . import speech
         if speech._SPEECH is not None:
             speech._SPEECH.stop()
@@ -1151,7 +1320,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         self.save_script_changes()
         if not self.dirty:
             return False
-        dlg = Adw.AlertDialog(heading=_("Save changes?"),
+        dlg = Adw.AlertDialog(heading=_("Save Changes?"),
                               body=_("This stack has changes that were not saved."))
         dlg.add_response("cancel", _("Cancel"))
         dlg.add_response("discard", _("Discard"))
@@ -1159,6 +1328,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         dlg.set_response_appearance("discard", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
         dlg.set_default_response("save")
+        dlg.set_close_response("cancel")
 
         def resp(d, r):
             if r == "save" and self.save():
@@ -1183,6 +1353,24 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         else:
             prv = [z for z in ZOOMS if z < cur - 1e-6]
             self.set_zoom(prv[-1] if prv else ZOOMS[0])
+
+    def _fit_to_card(self, st, z):
+        """Grow the window so the card fits (never shrink it, never past the
+        screen, and leave a maximized window alone)."""
+        if self.is_maximized():
+            return
+        need_w, need_h = int(st.width * z) + 80, int(st.height * z) + 190
+        try:
+            surf = self.get_surface()
+            mon = Gdk.Display.get_default().get_monitor_at_surface(surf) if surf else None
+            if mon is None:
+                mon = Gdk.Display.get_default().get_monitors().get_item(0)
+            g = mon.get_geometry()
+            need_w, need_h = min(need_w, g.width - 40), min(need_h, g.height - 60)
+        except Exception:  # noqa: BLE001
+            pass
+        w, h = self.get_default_size()
+        self.set_default_size(max(w, need_w), max(h, need_h))
 
     def _initial_zoom(self, st):
         try:
@@ -1209,13 +1397,19 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
     def _on_inspector_change(self):
         self.view.refresh()
         self._on_modified()
+        if self.stack is not None and self.stack.cant_modify:
+            if self.view.bg_only:
+                self.lookup_action("bg-edit").change_state(GLib.Variant.new_boolean(False))
+            if self.view.tool != "browse":
+                self.set_tool_browse()
+        self._update_actions()
 
     def _on_modified(self):
         self._mark_dirty()
         self._update_title()
         if not self._told_modified:
             self._told_modified = True
-            self.toast(_("Press Ctrl+S to keep your changes."), 5)
+            self.toast(_("Press Ctrl+S to keep your changes"), 5)
 
     def toast(self, text, timeout=4):
         t = Adw.Toast(title=GLib.markup_escape_text(text))
@@ -1263,17 +1457,69 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         self.load_title.set_label(title)
         self.load_label.set_label(_("Reading file…"))
         self.progress.set_fraction(0)
-        self.spinner.start()
+        self._stop_pulse()
+        # no fraction yet: pulse until the importer reports one
+        self._pulse_id = GLib.timeout_add(120, self._pulse)
         self.pages.set_visible_child_name("loading")
         self._update_actions()
 
-    def _fail(self, msg):
+    def _pulse(self):
+        self.progress.pulse()
+        return True
+
+    def _stop_pulse(self):
+        if self._pulse_id:
+            GLib.source_remove(self._pulse_id)
+            self._pulse_id = 0
+
+    def _stop_loading(self):
         self._loading = False
-        self.spinner.stop()
+        self._stop_pulse()
         self.pages.set_visible_child_name("card" if self.stack else "welcome")
         self._update_actions()
-        dlg = Adw.AlertDialog(heading="HCX", body=msg)
-        dlg.add_response("ok", _("OK"))
+
+    def cancel_loading(self):
+        """Cancel on the loading page: the worker stops at its next progress
+        report, and whatever it returns is ignored."""
+        self._load_gen += 1
+        self._stop_loading()
+
+    @staticmethod
+    def _details_expander():
+        exp = Gtk.Expander(label=_("Details"), halign=Gtk.Align.FILL)
+        lab = Gtk.Label(selectable=True, wrap=True, xalign=0, css_classes=["monospace", "caption"],
+                        max_width_chars=60)
+        sw = Gtk.ScrolledWindow(child=lab, propagate_natural_height=True, max_content_height=200,
+                                hscrollbar_policy=Gtk.PolicyType.NEVER)
+        exp.set_child(sw)
+        exp.label = lab
+        return exp
+
+    def _fail(self, body, details=None, heading=None):
+        """Tell the user what went wrong in plain words; the technical text waits
+        behind Details (HIG Dialogs, Writing Style)."""
+        heading = heading or _("Could Not Open the Stack")
+        self._loading = False
+        self._stop_pulse()
+        if self.stack is None:
+            # nothing else in the window: say it there, with a way forward
+            self.error_page.set_title(heading)
+            self.error_page.set_description(GLib.markup_escape_text(body))
+            self.error_details.label.set_label(details or "")
+            self.error_details.set_expanded(False)
+            self.error_details.set_visible(bool(details))
+            self.pages.set_visible_child_name("error")
+            self._update_actions()
+            return
+        self.pages.set_visible_child_name("card")
+        self._update_actions()
+        dlg = Adw.AlertDialog(heading=heading, body=body)
+        if details:
+            exp = self._details_expander()
+            exp.label.set_label(details)
+            dlg.set_extra_child(exp)
+        dlg.add_response("close", _("Close"))
+        dlg.set_close_response("close")
         dlg.present(self)
 
     def open_path(self, path):
@@ -1301,32 +1547,40 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         self._run(work)
 
     def _run(self, fn):
+        gen = self._load_gen
+
         def target():
             try:
                 out = fn()
+            except _Cancelled:
+                return
             except ValueError as e:
                 if str(e) == "hfsplus":
-                    out = ("error", _("HFS+ (Mac OS Extended) disk images are not supported yet. Copy the stack out of the image first (for example with hfsplus or a Mac)."), None)
+                    out = ("error", (_("HFS+ (Mac OS Extended) disk images are not supported yet. Copy the stack out of the image first (for example with hfsplus or a Mac)."), None), None)
                 else:
                     traceback.print_exc()
-                    out = ("error", _("Could not open the stack: %s") % e, None)
-            except Exception as e:  # noqa: BLE001
+                    out = ("error", (_("The file may be damaged, or HCX can’t read this kind of file yet."),
+                                     traceback.format_exc()), None)
+            except Exception:  # noqa: BLE001
                 traceback.print_exc()
-                out = ("error", _("Could not open the stack: %s") % e, None)
-            GLib.idle_add(self._finished, out)
+                out = ("error", (_("The file may be damaged, or HCX can’t read this kind of file yet."),
+                                 traceback.format_exc()), None)
+            GLib.idle_add(self._finished, out, gen)
         threading.Thread(target=target, daemon=True).start()
 
-    def _finished(self, out):
+    def _finished(self, out, gen=None):
+        if gen is not None and gen != self._load_gen:
+            return False            # cancelled
         kind, val, extra = out
         if kind == "error":
-            self._fail(val)
+            self._fail(*val)
         elif kind == "opened":
             if getattr(val, "mac_fonts", None) or getattr(val, "mac_home", None):
                 self._offer_mac_fonts(val)
             stacks = val.stacks
             if not stacks and getattr(val, "errors", None):
-                self._fail(_("No HyperCard stack could be extracted from this archive. Some files in it could not be read (%s).")
-                           % ", ".join(sorted({r for _p, r in val.errors})))
+                self._fail(_("No HyperCard stack could be extracted from this archive. Some files in it could not be read."),
+                           "\n".join("%s: %s" % (p, r) for p, r in val.errors))
             elif not stacks:
                 self._fail(_("No HyperCard stack was found in this file."))
             elif len(stacks) == 1:
@@ -1380,11 +1634,11 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             if self.stack is not None:
                 self.view.refresh()
             if n:
-                self.toast(_("%d Mac fonts copied to HCX. Stacks now use them.") % n)
+                self.toast(_("%d Mac fonts copied to HCX for the stacks to use") % n)
             elif home is not None:
-                self.toast(_("HCX will use this Home stack for “go home”."))
+                self.toast(_("HCX will use this Home stack for “go home”"))
             else:
-                self.toast(_("No fonts could be read."))
+                self.toast(_("No fonts could be read"))
         t.connect("button-clicked", use)
         self.toasts.add_toast(t)
 
@@ -1418,16 +1672,8 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         def response(d, r):
             if chosen:
                 return
-            if r == "cancel" and self._loading and self.stack is None:
-                self._loading = False
-                self.spinner.stop()
-                self.pages.set_visible_child_name("welcome")
-                self._update_actions()
-            elif r == "cancel" and self._loading:
-                self._loading = False
-                self.spinner.stop()
-                self.pages.set_visible_child_name("card")
-                self._update_actions()
+            if r == "cancel" and self._loading:
+                self._stop_loading()
         dlg.connect("response", response)
         dlg.present(self)
 
@@ -1436,8 +1682,12 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         self.load_title.set_label(_("Importing…") + " " + mf.name)
         enc = encoding or self.encoding
 
-        def progress(frac, msg):
-            GLib.idle_add(self._progress, frac, msg)
+        gen = self._load_gen
+
+        def progress(frac, msg, *counts):
+            if gen != self._load_gen:
+                raise _Cancelled()
+            GLib.idle_add(self._progress, frac, msg, counts)
 
         def work():
             pkg = import_stack(mf, path, encoding=enc, progress=progress, force=force)
@@ -1445,9 +1695,15 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
             return ("stack", st, (mf, path, keep_index))
         self._run(work)
 
-    def _progress(self, frac, msg):
+    def _progress(self, frac, msg, counts=()):
+        if not self._loading:
+            return False
+        self._stop_pulse()
         self.progress.set_fraction(max(0.0, min(1.0, frac)))
-        self.load_label.set_label(_(PROGRESS_LABELS.get(msg, "Loading…")))
+        if msg == "card" and len(counts) == 2:
+            self.load_label.set_label(_("%(done)d of %(total)d cards read") % {"done": counts[0], "total": counts[1]})
+        else:
+            self.load_label.set_label(_(PROGRESS_LABELS.get(msg, "Loading…")))
         return False
 
     def reimport(self, enc):
@@ -1467,13 +1723,13 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
 
     def _show_stack(self, st, extra, go_first=True, from_script=False):
         self._loading = False
-        self.spinner.stop()
+        self._stop_pulse()
         if not from_script and self.stack is None and st.dir_path:
             # like HCX: opening a stack that is already open brings its window forward
             other = self._window_showing(st.dir_path)
             if other is not None:
                 other.present()
-                other.toast(_("This stack is already open."))
+                other.toast(_("This stack is already open"))
                 self.close()
                 return
         keep = False
@@ -1512,7 +1768,7 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
         if first:
             z = self._initial_zoom(st)
             self.set_zoom(z)
-            self.set_default_size(max(640, int(st.width * z) + 80), max(480, int(st.height * z) + 190))
+            self._fit_to_card(st, z)
         else:
             self.set_zoom(self.view.zoom)
         self.pages.set_visible_child_name("card")
@@ -1555,5 +1811,5 @@ class HCXWindow(Adw.ApplicationWindow, HostMixin):
                 write_xml(self.stack, os.path.join(dest, "_stack.xml"))
                 self.toast(_("Package exported to %s") % dest)
             except OSError as e:
-                self._fail(str(e))
+                self._fail(_("Check that the folder can be written to."), str(e), _("Could Not Export the Package"))
         dlg.select_folder(self, None, done)

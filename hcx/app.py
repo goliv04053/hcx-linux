@@ -26,6 +26,29 @@ CSS = """
 """
 
 
+# Window shortcuts. GNOME's standard keys first (HIG, Reference > Keyboard),
+# then HyperCard's own (Cmd-1..4, Cmd-B, Cmd-I) where they don't clash.
+# Application accels win over the focused text field, so the keys that text
+# fields use too (Ctrl+Z, Ctrl+Home/End, Ctrl+Backspace, Ctrl+Tab) are handled
+# in HCXWindow._on_key, only when no text has the focus.
+WIN_ACCELS = (("win.open", ["<Ctrl>o"]), ("win.close", ["<Ctrl>w"]),
+              ("win.first", ["<Ctrl>1"]), ("win.prev", ["<Ctrl>2"]),
+              ("win.next", ["<Ctrl>3"]), ("win.last", ["<Ctrl>4"]),
+              ("win.back", ["<Alt>Left"]),
+              ("win.forward", ["<Alt>Right"]),
+              ("win.zoom-in", ["<Ctrl>plus", "<Ctrl>equal", "<Ctrl>KP_Add"]),
+              ("win.zoom-out", ["<Ctrl>minus", "<Ctrl>KP_Subtract"]),
+              ("win.zoom-reset", ["<Ctrl>0"]),
+              ("win.inspector", ["F9", "<Ctrl>i"]),
+              ("win.bg-edit", ["<Ctrl>b"]),
+              ("win.save", ["<Ctrl>s"]),
+              ("win.find", ["<Ctrl>f"]),
+              ("win.find-next", ["<Ctrl>g"]),
+              ("win.find-previous", ["<Ctrl><Shift>g"]),
+              ("win.print", ["<Ctrl>p"]),
+              ("win.copy-image", ["<Ctrl><Shift>c"]))
+
+
 class HCXApp(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID,
@@ -60,23 +83,19 @@ class HCXApp(Adw.Application):
         self.add_action(lang)
         act("restart", self._restart)
         act("about", self._about)
+        act("preferences", self._preferences, ["<Ctrl>comma"])
+        act("shortcuts", self._shortcuts, ["<Ctrl>question"])
         act("quit", lambda *a: self.quit(), ["<Ctrl>q"])
-        for action, accels in (("win.open", ["<Ctrl>o"]), ("win.close", ["<Ctrl>w"]),
-                               ("win.first", ["<Ctrl>1"]), ("win.prev", ["<Ctrl>2", "<Alt>Left"]),
-                               ("win.next", ["<Ctrl>3", "<Alt>Right"]), ("win.last", ["<Ctrl>4"]),
-                               ("win.back", ["<Ctrl>BackSpace"]),
-                               ("win.zoom-in", ["<Ctrl>plus", "<Ctrl>equal", "<Ctrl>KP_Add"]),
-                               ("win.zoom-out", ["<Ctrl>minus", "<Ctrl>KP_Subtract"]),
-                               ("win.zoom-reset", ["<Ctrl>0"]),
-                               ("win.inspector", ["<Ctrl>i", "F9"]),
-                               ("win.tool::browse", ["<Ctrl>Tab"]),
-                               ("win.bg-edit", ["<Ctrl>b"]),
-                               ("win.save", ["<Ctrl>s"]),
-                               ("win.find", ["<Ctrl>f"]),
-                               ("win.find-next", ["<Ctrl>g"]),
-                               ("win.print", ["<Ctrl>p"]),
-                               ("win.copy-image", ["<Ctrl><Shift>c"])):
+        for action, accels in WIN_ACCELS:
             self.set_accels_for_action(action, accels)
+
+    def _preferences(self, *a):
+        from .prefs import show_preferences
+        show_preferences(self.get_active_window())
+
+    def _shortcuts(self, *a):
+        from .prefs import show_shortcuts
+        show_shortcuts(self.get_active_window())
 
     def new_window(self):
         from .window import HCXWindow
@@ -98,7 +117,7 @@ class HCXApp(Adw.Application):
         i18n.save_language(code)
         win = self.get_active_window()
         if win is not None and hasattr(win, "toasts"):
-            t = Adw.Toast(title=i18n.translate_to(code, i18n.N_("The new language is used after HCX restarts.")),
+            t = Adw.Toast(title=i18n.translate_to(code, i18n.N_("The new language is used after HCX restarts")),
                           button_label=i18n.translate_to(code, i18n.N_("Restart Now")), action_name="app.restart",
                           timeout=8)
             win.toasts.add_toast(t)
@@ -122,6 +141,9 @@ class HCXApp(Adw.Application):
         kw = dict(application_name="HCX", application_icon=APP_ID, version=VERSION,
                   comments=_("A HyperCard stack reader for Linux"),
                   developer_name="pgostation",
+                  license_type=Gtk.License.GPL_3_0,
+                  website="https://github.com/goliv04053/hcx-linux",
+                  issue_url="https://github.com/goliv04053/hcx-linux/issues",
                   developers=["pgostation (HCX, 2013)", "Linux/GTK4 port: Claude (Anthropic), 2026", "Requested by Gabriel, who also gathered documentation and test stacks"])
         if hasattr(Adw, "AboutDialog"):
             d = Adw.AboutDialog(**kw)

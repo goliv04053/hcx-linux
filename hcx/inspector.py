@@ -37,10 +37,13 @@ class Inspector(Gtk.Box):
         self.on_change = on_change
         self.on_play = on_play
         self.view = None
-        self.stack_pages = Gtk.Stack()
+        if hasattr(Adw, "InlineViewSwitcher"):     # libadwaita 1.7 (HIG View Switchers)
+            self.stack_pages = Adw.ViewStack(enable_transitions=True)
+            sw = Adw.InlineViewSwitcher(stack=self.stack_pages)
+        else:
+            self.stack_pages = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+            sw = Gtk.StackSwitcher(stack=self.stack_pages)
         self.stack_pages.set_vexpand(True)
-        self.stack_pages.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        sw = Gtk.StackSwitcher(stack=self.stack_pages)
         sw.set_halign(Gtk.Align.CENTER)
         sw.set_margin_top(6)
         sw.set_margin_bottom(6)
@@ -83,13 +86,19 @@ class Inspector(Gtk.Box):
         group.add(r)
 
     def entry(self, group, title, obj, attr):
-        r = Adw.EntryRow(title=title)
+        """A text row that applies on Enter, on its apply button or when it
+        loses the focus, not at every key (HIG Text Fields)."""
+        r = Adw.EntryRow(title=title, show_apply_button=True)
         r.set_text(getattr(obj, attr) or "")
 
-        def changed(row):
-            setattr(obj, attr, row.get_text())
-            self._changed()
-        r.connect("changed", changed)
+        def apply(row, *_a):
+            if row.get_text() != (getattr(obj, attr) or ""):
+                setattr(obj, attr, row.get_text())
+                self._changed()
+        r.connect("apply", apply)
+        focus = Gtk.EventControllerFocus()
+        focus.connect("leave", lambda _c: apply(r))
+        r.add_controller(focus)
         group.add(r)
 
     def switch(self, group, title, obj, attr, after=None):
@@ -200,6 +209,7 @@ class Inspector(Gtk.Box):
                 if (m.get("file") or "").endswith((".wav", ".data")):
                     b = Gtk.Button(icon_name="media-playback-start-symbolic", valign=Gtk.Align.CENTER,
                                    css_classes=["flat"], tooltip_text=_("Play"))
+                    b.update_property([Gtk.AccessibleProperty.LABEL], [_("Play")])
                     b.connect("clicked", lambda _b, name=m["name"] or str(m["id"]): self.on_play(name))
                     r.add_suffix(b)
                     r.set_activatable_widget(b)

@@ -7,15 +7,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 
-#: hcx/app.py:101
-msgid "The new language is used after HCX restarts."
-msgstr "El nuevo idioma se usará cuando HCX se reinicie."
+#: hcx/app.py:120 hcx/prefs.py:69
+msgid "The new language is used after HCX restarts"
+msgstr "El nuevo idioma se usa cuando HCX se reinicie"
 
-#: hcx/app.py:102
+#: hcx/app.py:121 hcx/prefs.py:70
 msgid "Restart Now"
 msgstr "Reiniciar ahora"
 
-#: hcx/app.py:123
+#: hcx/app.py:142
 msgid "A HyperCard stack reader for Linux"
 msgstr "Un lector de pilas de HyperCard para Linux"
 
@@ -23,295 +23,295 @@ msgstr "Un lector de pilas de HyperCard para Linux"
 msgid "(no script)"
 msgstr "(sin script)"
 
-#: hcx/inspector.py:52
+#: hcx/inspector.py:55
 msgid "Object"
 msgstr "Objeto"
 
-#: hcx/inspector.py:52 hcx/inspector.py:250
+#: hcx/inspector.py:55 hcx/inspector.py:260
 msgid "Card"
 msgstr "Tarjeta"
 
-#: hcx/inspector.py:53 hcx/inspector.py:250
+#: hcx/inspector.py:56 hcx/inspector.py:260
 msgid "Background"
 msgstr "Fondo"
 
-#: hcx/inspector.py:53
+#: hcx/inspector.py:56
 msgid "Stack"
 msgstr "Pila"
 
-#: hcx/inspector.py:135
+#: hcx/inspector.py:144
 msgid "Script"
 msgstr "Script"
 
-#: hcx/inspector.py:160 hcx/inspector.py:225
+#: hcx/inspector.py:169 hcx/inspector.py:235 hcx/prefs.py:94
 msgid "Cards"
 msgstr "Tarjetas"
 
-#: hcx/inspector.py:161
+#: hcx/inspector.py:170
 msgid "Backgrounds"
 msgstr "Fondos"
 
-#: hcx/inspector.py:162
+#: hcx/inspector.py:171
 msgid "Card Size"
 msgstr "Tamaño de la tarjeta"
 
-#: hcx/inspector.py:163
+#: hcx/inspector.py:172
 msgid "Format"
 msgstr "Formato"
 
-#: hcx/inspector.py:165
+#: hcx/inspector.py:174
 msgid "Created by"
 msgstr "Creada con"
 
-#: hcx/inspector.py:167
+#: hcx/inspector.py:176
 msgid "Last modified by"
 msgstr "Modificada por última vez con"
 
-#: hcx/inspector.py:168
+#: hcx/inspector.py:177
 msgid "Text encoding"
 msgstr "Codificación"
 
-#: hcx/inspector.py:169
+#: hcx/inspector.py:178
 msgid "User level"
 msgstr "Nivel de usuario"
 
-#: hcx/inspector.py:171
+#: hcx/inspector.py:180
 msgid "Private access"
 msgstr "Acceso privado"
 
-#: hcx/inspector.py:173
+#: hcx/inspector.py:182
 msgid "Original file"
 msgstr "Archivo original"
 
-#: hcx/inspector.py:176
+#: hcx/inspector.py:185
 msgid "Options"
 msgstr "Opciones"
 
-#: hcx/inspector.py:177
+#: hcx/inspector.py:186
 msgid "Can't modify"
 msgstr "No se puede modificar"
 
-#: hcx/inspector.py:178 hcx/inspector.py:227
+#: hcx/inspector.py:187 hcx/inspector.py:237
 msgid "Can't delete"
 msgstr "No se puede borrar"
 
-#: hcx/inspector.py:179
+#: hcx/inspector.py:188
 msgid "Can't abort"
 msgstr "No se puede interrumpir"
 
-#: hcx/inspector.py:180
+#: hcx/inspector.py:189
 msgid "Esc still stops a script in HCX."
 msgstr "En HCX, Esc sigue deteniendo los scripts."
 
-#: hcx/inspector.py:181
+#: hcx/inspector.py:190
 msgid "Can't peek"
 msgstr "No se puede espiar"
 
-#: hcx/inspector.py:182
+#: hcx/inspector.py:191
 msgid "Resizable window"
 msgstr "Ventana redimensionable"
 
-#: hcx/inspector.py:188
+#: hcx/inspector.py:197
 msgid "Resources"
 msgstr "Recursos"
 
-#: hcx/inspector.py:189
+#: hcx/inspector.py:198
 msgid "Icons"
 msgstr "Iconos"
 
-#: hcx/inspector.py:189 hcx/inspector.py:196
+#: hcx/inspector.py:198 hcx/inspector.py:205
 msgid "Sounds"
 msgstr "Sonidos"
 
-#: hcx/inspector.py:189
+#: hcx/inspector.py:198
 msgid "Pictures"
 msgstr "Imágenes"
 
-#: hcx/inspector.py:190
+#: hcx/inspector.py:199
 msgid "Externals (XCMD/XFCN)"
 msgstr "Externos (XCMD/XFCN)"
 
-#: hcx/inspector.py:202
+#: hcx/inspector.py:211 hcx/inspector.py:212
 msgid "Play"
 msgstr "Reproducir"
 
-#: hcx/inspector.py:207
+#: hcx/inspector.py:217
 msgid "compressed sound, not converted"
 msgstr "sonido comprimido, no convertido"
 
-#: hcx/inspector.py:218 hcx/inspector.py:251
+#: hcx/inspector.py:228 hcx/inspector.py:261
 msgid "Name"
 msgstr "Nombre"
 
-#: hcx/inspector.py:219 hcx/inspector.py:252
+#: hcx/inspector.py:229 hcx/inspector.py:262
 msgid "ID"
 msgstr "ID"
 
-#: hcx/inspector.py:222
+#: hcx/inspector.py:232
 msgid "Marked"
 msgstr "Marcada"
 
-#: hcx/inspector.py:226
+#: hcx/inspector.py:236
 msgid "Show picture"
 msgstr "Mostrar imagen"
 
-#: hcx/inspector.py:228 hcx/inspector.py:279
+#: hcx/inspector.py:238 hcx/inspector.py:289
 msgid "Don't search"
 msgstr "No buscar"
 
-#: hcx/inspector.py:230
+#: hcx/inspector.py:240
 msgid "Parts"
 msgstr "Objetos"
 
-#: hcx/inspector.py:230 hcx/window.py:167 hcx/window.py:372
+#: hcx/inspector.py:240 hcx/window.py:182 hcx/window.py:428
 msgid "Buttons"
 msgstr "Botones"
 
-#: hcx/inspector.py:231 hcx/window.py:167 hcx/window.py:373
+#: hcx/inspector.py:241 hcx/window.py:182 hcx/window.py:429
 msgid "Fields"
 msgstr "Campos"
 
-#: hcx/inspector.py:242
+#: hcx/inspector.py:252
 msgid "Select a button or field with the Button or Field tool."
 msgstr "Selecciona un botón o un campo con la herramienta Botón o Campo."
 
-#: hcx/inspector.py:249
+#: hcx/inspector.py:259
 msgid "Button"
 msgstr "Botón"
 
-#: hcx/inspector.py:249
+#: hcx/inspector.py:259
 msgid "Field"
 msgstr "Campo"
 
-#: hcx/inspector.py:254 hcx/inspector.py:221
+#: hcx/inspector.py:264 hcx/inspector.py:231
 msgid "Number"
 msgstr "Número"
 
-#: hcx/inspector.py:255
+#: hcx/inspector.py:265
 msgid "Part number"
 msgstr "Número de objeto"
 
-#: hcx/inspector.py:257
+#: hcx/inspector.py:267
 msgid "Style"
 msgstr "Estilo"
 
-#: hcx/inspector.py:258
+#: hcx/inspector.py:268
 msgid "Visible"
 msgstr "Visible"
 
-#: hcx/inspector.py:260
+#: hcx/inspector.py:270
 msgid "Enabled"
 msgstr "Activado"
 
-#: hcx/inspector.py:261
+#: hcx/inspector.py:271
 msgid "Show name"
 msgstr "Mostrar nombre"
 
-#: hcx/inspector.py:262
+#: hcx/inspector.py:272
 msgid "Auto highlight"
 msgstr "Resaltado automático"
 
-#: hcx/inspector.py:263
+#: hcx/inspector.py:273
 msgid "Highlight"
 msgstr "Resaltado"
 
-#: hcx/inspector.py:265
+#: hcx/inspector.py:275
 msgid "Shared highlight"
 msgstr "Resaltado compartido"
 
-#: hcx/inspector.py:266
+#: hcx/inspector.py:276
 msgid "Family"
 msgstr "Familia"
 
-#: hcx/inspector.py:267
+#: hcx/inspector.py:277
 msgid "Icon"
 msgstr "Icono"
 
-#: hcx/inspector.py:269
+#: hcx/inspector.py:279
 msgid "Lock text"
 msgstr "Bloquear texto"
 
-#: hcx/inspector.py:270
+#: hcx/inspector.py:280
 msgid "Don't wrap"
 msgstr "No ajustar líneas"
 
-#: hcx/inspector.py:272
+#: hcx/inspector.py:282
 msgid "Shared text"
 msgstr "Texto compartido"
 
-#: hcx/inspector.py:273
+#: hcx/inspector.py:283
 msgid "Fixed line height"
 msgstr "Altura de línea fija"
 
-#: hcx/inspector.py:274
+#: hcx/inspector.py:284
 msgid "Show lines"
 msgstr "Mostrar líneas"
 
-#: hcx/inspector.py:275
+#: hcx/inspector.py:285
 msgid "Wide margins"
 msgstr "Márgenes anchos"
 
-#: hcx/inspector.py:276
+#: hcx/inspector.py:286
 msgid "Auto tab"
 msgstr "Tabulación automática"
 
-#: hcx/inspector.py:277
+#: hcx/inspector.py:287
 msgid "Auto select"
 msgstr "Selección automática"
 
-#: hcx/inspector.py:278
+#: hcx/inspector.py:288
 msgid "Multiple lines"
 msgstr "Varias líneas"
 
-#: hcx/inspector.py:282
+#: hcx/inspector.py:292
 msgid "Position and Size"
 msgstr "Posición y tamaño"
 
-#: hcx/inspector.py:293
+#: hcx/inspector.py:303
 msgid "Left"
 msgstr "Izquierda"
 
-#: hcx/inspector.py:294
+#: hcx/inspector.py:304
 msgid "Top"
 msgstr "Arriba"
 
-#: hcx/inspector.py:295
+#: hcx/inspector.py:305
 msgid "Width"
 msgstr "Ancho"
 
-#: hcx/inspector.py:296
+#: hcx/inspector.py:306
 msgid "Height"
 msgstr "Alto"
 
-#: hcx/inspector.py:299
+#: hcx/inspector.py:309
 msgid "Text"
 msgstr "Texto"
 
-#: hcx/inspector.py:303
+#: hcx/inspector.py:313
 msgid "Font"
 msgstr "Fuente"
 
-#: hcx/inspector.py:304
+#: hcx/inspector.py:314
 msgid "Size"
 msgstr "Tamaño"
 
-#: hcx/inspector.py:305
+#: hcx/inspector.py:315
 msgid "Line height"
 msgstr "Altura de línea"
 
-#: hcx/inspector.py:306
+#: hcx/inspector.py:316
 msgid "Alignment"
 msgstr "Alineación"
 
-#: hcx/inspector.py:306
+#: hcx/inspector.py:316
 msgid "Align left"
 msgstr "A la izquierda"
 
-#: hcx/inspector.py:306
+#: hcx/inspector.py:316
 msgid "Center"
 msgstr "Centrado"
 
-#: hcx/inspector.py:306
+#: hcx/inspector.py:316
 msgid "Align right"
 msgstr "A la derecha"
 
@@ -363,15 +363,163 @@ msgstr "Botón de opción"
 msgid "Scrolling"
 msgstr "Con desplazamiento"
 
-#: hcx/scriptui.py:76 hcx/scriptui.py:97 hcx/window.py:1156 hcx/window.py:1408
+#: hcx/prefs.py:50 hcx/prefs.py:90 hcx/window.py:166
+msgid "Preferences"
+msgstr "Preferencias"
+
+#: hcx/prefs.py:52 hcx/prefs.py:57
+msgid "Language"
+msgstr "Idioma"
+
+#: hcx/prefs.py:53
+msgid "The language of HCX’s own windows and menus. Stacks keep their own text."
+msgstr "El idioma de las ventanas y menús de HCX. Las pilas conservan su propio texto."
+
+#: hcx/prefs.py:56
+msgid "System Default"
+msgstr "Predeterminado del sistema"
+
+#: hcx/prefs.py:85 hcx/prefs.py:51
+msgid "General"
+msgstr "General"
+
+#: hcx/prefs.py:86
+msgid "Open Stack"
+msgstr "Abrir pila"
+
+#: hcx/prefs.py:87 hcx/window.py:147
+msgid "New Window"
+msgstr "Ventana nueva"
+
+#: hcx/prefs.py:88
+msgid "Close Window"
+msgstr "Cerrar ventana"
+
+#: hcx/prefs.py:89
+msgid "Quit"
+msgstr "Salir"
+
+#: hcx/prefs.py:91 hcx/window.py:167
+msgid "Keyboard Shortcuts"
+msgstr "Atajos de teclado"
+
+#: hcx/prefs.py:92 hcx/window.py:170
+msgid "Main Menu"
+msgstr "Menú principal"
+
+#: hcx/prefs.py:95 hcx/window.py:133
+msgid "Previous Card"
+msgstr "Tarjeta anterior"
+
+#: hcx/prefs.py:96 hcx/window.py:134
+msgid "Next Card"
+msgstr "Tarjeta siguiente"
+
+#: hcx/prefs.py:97
+msgid "First Card"
+msgstr "Primera tarjeta"
+
+#: hcx/prefs.py:98
+msgid "Last Card"
+msgstr "Última tarjeta"
+
+#: hcx/prefs.py:99
+msgid "Back"
+msgstr "Atrás"
+
+#: hcx/prefs.py:100
+msgid "Forward"
+msgstr "Adelante"
+
+#: hcx/prefs.py:102
+msgid "Find and Export"
+msgstr "Búsqueda y exportación"
+
+#: hcx/prefs.py:103
+msgid "Find"
+msgstr "Buscar"
+
+#: hcx/prefs.py:104 hcx/window.py:288
+msgid "Find Next"
+msgstr "Buscar siguiente"
+
+#: hcx/prefs.py:105 hcx/window.py:285
+msgid "Find Previous"
+msgstr "Buscar anterior"
+
+#: hcx/prefs.py:106 hcx/window.py:148
+msgid "Save Changes"
+msgstr "Guardar cambios"
+
+#: hcx/prefs.py:107
+msgid "Print Card"
+msgstr "Imprimir tarjeta"
+
+#: hcx/prefs.py:108 hcx/window.py:153
+msgid "Copy Card as Image"
+msgstr "Copiar tarjeta como imagen"
+
+#: hcx/prefs.py:110
+msgid "View"
+msgstr "Vista"
+
+#: hcx/prefs.py:111 hcx/window.py:203
+msgid "Zoom In"
+msgstr "Ampliar"
+
+#: hcx/prefs.py:112 hcx/window.py:199
+msgid "Zoom Out"
+msgstr "Reducir"
+
+#: hcx/prefs.py:113 hcx/window.py:201
+msgid "Normal Size"
+msgstr "Tamaño normal"
+
+#: hcx/prefs.py:114 hcx/window.py:173
+msgid "Inspector"
+msgstr "Inspector"
+
+#: hcx/prefs.py:116
+msgid "Editing"
+msgstr "Edición"
+
+#: hcx/prefs.py:117
+msgid "Browse Tool"
+msgstr "Herramienta Navegar"
+
+#: hcx/prefs.py:118 hcx/window.py:195
+msgid "Edit Background"
+msgstr "Editar fondo"
+
+#: hcx/prefs.py:119
+msgid "Move Button or Field"
+msgstr "Mover botón o campo"
+
+#: hcx/prefs.py:120
+msgid "Move by 10 Points"
+msgstr "Mover 10 puntos"
+
+#: hcx/prefs.py:121 hcx/window.py:192
+msgid "Delete Button or Field"
+msgstr "Eliminar botón o campo"
+
+#: hcx/prefs.py:122 hcx/window.py:470
+msgid "Undo"
+msgstr "Deshacer"
+
+#: hcx/prefs.py:123
+msgid "Stop Script"
+msgstr "Detener script"
+
+#: hcx/scriptui.py:76 hcx/scriptui.py:97 hcx/window.py:1323 hcx/window.py:1660 hcx/window.py:248
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: hcx/scriptui.py:77 hcx/scriptui.py:98 hcx/window.py:1276
+#: hcx/scriptui.py:77 hcx/scriptui.py:98
 msgid "OK"
 msgstr "Aceptar"
 
-#: hcx/scriptui.py:353 hcx/window.py:1158
+#: hcx/scriptui.py:353 hcx/window.py:1325
 msgid "Save"
 msgstr "Guardar"
 
@@ -379,294 +527,346 @@ msgstr "Guardar"
 msgid "Open"
 msgstr "Abrir"
 
-#: hcx/scriptui.py:367 hcx/window.py:1229
+#: hcx/scriptui.py:367 hcx/window.py:1421
 msgid "All files"
 msgstr "Todos los archivos"
 
-#: hcx/scriptui.py:463
+#: hcx/scriptui.py:463 hcx/window.py:1519
 msgid "Close"
 msgstr "Cerrar"
 
-#: hcx/window.py:24
+#: hcx/window.py:25
 msgid "Reading resources…"
 msgstr "Leyendo recursos…"
 
-#: hcx/window.py:24
+#: hcx/window.py:25
 msgid "Reading backgrounds…"
 msgstr "Leyendo fondos…"
 
-#: hcx/window.py:25
+#: hcx/window.py:26
 msgid "Reading cards…"
 msgstr "Leyendo tarjetas…"
 
-#: hcx/window.py:25
+#: hcx/window.py:26
 msgid "Writing package…"
 msgstr "Guardando paquete…"
 
-#: hcx/window.py:25
+#: hcx/window.py:26
 msgid "Loading…"
 msgstr "Cargando…"
 
-#: hcx/window.py:111
-msgid "First Card"
-msgstr "Primera tarjeta"
-
-#: hcx/window.py:112
-msgid "Previous Card"
-msgstr "Tarjeta anterior"
-
-#: hcx/window.py:113
-msgid "Next Card"
-msgstr "Tarjeta siguiente"
-
-#: hcx/window.py:114
-msgid "Last Card"
-msgstr "Última tarjeta"
-
-#: hcx/window.py:126 hcx/window.py:107 hcx/window.py:218 hcx/window.py:1227
+#: hcx/window.py:127 hcx/window.py:238 hcx/window.py:1419
 msgid "Open Stack…"
 msgstr "Abrir pila…"
 
-#: hcx/window.py:127
-msgid "New Window"
-msgstr "Ventana nueva"
-
-#: hcx/window.py:128
-msgid "Save Changes"
-msgstr "Guardar cambios"
-
-#: hcx/window.py:131
+#: hcx/window.py:151
 msgid "Find…"
 msgstr "Buscar…"
 
-#: hcx/window.py:132
+#: hcx/window.py:152
 msgid "Print Card…"
 msgstr "Imprimir tarjeta…"
 
-#: hcx/window.py:133
-msgid "Copy Card as Image"
-msgstr "Copiar tarjeta como imagen"
-
-#: hcx/window.py:134 hcx/window.py:1065
+#: hcx/window.py:154 hcx/window.py:1231
 msgid "Export Card as PNG…"
 msgstr "Exportar tarjeta como PNG…"
 
-#: hcx/window.py:138
+#: hcx/window.py:158
 msgid "Automatic"
 msgstr "Automática"
 
-#: hcx/window.py:139
+#: hcx/window.py:159
 msgid "Western (Mac Roman)"
 msgstr "Occidental (Mac Roman)"
 
-#: hcx/window.py:140
+#: hcx/window.py:160
 msgid "Japanese (Shift-JIS)"
 msgstr "Japonés (Shift-JIS)"
 
-#: hcx/window.py:141
+#: hcx/window.py:161
 msgid "Text Encoding"
 msgstr "Codificación del texto"
 
-#: hcx/window.py:142
+#: hcx/window.py:162
 msgid "Reimport Stack"
 msgstr "Volver a importar la pila"
 
-#: hcx/window.py:143 hcx/window.py:1541
+#: hcx/window.py:163 hcx/window.py:1795
 msgid "Export Package…"
 msgstr "Exportar paquete .hcxs…"
 
-#: hcx/window.py:146
-msgid "System Default"
-msgstr "Predeterminado del sistema"
-
-#: hcx/window.py:150
-msgid "Language"
-msgstr "Idioma"
-
-#: hcx/window.py:153
+#: hcx/window.py:168
 msgid "About HCX"
 msgstr "Acerca de HCX"
 
-#: hcx/window.py:154
-msgid "Quit"
-msgstr "Salir"
-
-#: hcx/window.py:156
-msgid "Menu"
-msgstr "Menú"
-
-#: hcx/window.py:159
-msgid "Inspector"
-msgstr "Inspector"
-
-#: hcx/window.py:167
+#: hcx/window.py:182
 msgid "Browse"
 msgstr "Navegar"
 
-#: hcx/window.py:174
-msgid "New Field"
-msgstr "Campo nuevo"
+#: hcx/window.py:189
+msgid "New Button or Field"
+msgstr "Botón o campo nuevo"
 
-#: hcx/window.py:174
-msgid "New Button"
-msgstr "Botón nuevo"
-
-#: hcx/window.py:176
-msgid "Delete"
-msgstr "Borrar"
-
-#: hcx/window.py:179
-msgid "Edit Background"
-msgstr "Editar fondo"
-
-#: hcx/window.py:183 hcx/window.py:185 hcx/window.py:187
-msgid "Zoom"
-msgstr "Zoom"
-
-#: hcx/window.py:216
+#: hcx/window.py:236
 msgid "Open a HyperCard Stack"
 msgstr "Abre una pila de HyperCard"
 
-#: hcx/window.py:217
+#: hcx/window.py:237
 msgid "Drop a stack here, or open a stack file, a MacBinary/BinHex/AppleDouble file or an HFS disk image (.img, .dsk, .image)."
 msgstr "Arrastra una pila aquí, o abre un archivo de pila, un archivo MacBinary/BinHex/AppleDouble o una imagen de disco HFS (.img, .dsk, .image)."
 
-#: hcx/window.py:245
-msgid "Find in all cards"
-msgstr "Buscar en todas las tarjetas"
+#: hcx/window.py:256
+msgid "Open Another Stack…"
+msgstr "Abrir otra pila…"
 
-#: hcx/window.py:251
-msgid "Find Next"
-msgstr "Buscar siguiente"
+#: hcx/window.py:279
+msgid "Find in all cards…"
+msgstr "Buscar en todas las tarjetas…"
 
-#: hcx/window.py:369
+#: hcx/window.py:425
 msgid "Click a style and then the place on the card, or drag the style onto the card."
 msgstr "Haga clic en un estilo y luego en el lugar de la tarjeta, o arrastre el estilo a la tarjeta."
 
-#: hcx/window.py:398
-msgid "Click on the card to place the new %s. Esc cancels."
-msgstr "Haga clic en la tarjeta para colocar el nuevo objeto (%s). Esc cancela."
+#: hcx/window.py:454
+msgid "Click the card to place the new %s, or press Esc to cancel"
+msgstr "Haga clic en la tarjeta para colocar el nuevo objeto (%s), o pulse Esc para cancelar"
 
-#: hcx/window.py:506
+#: hcx/window.py:469
+msgid "Button deleted"
+msgstr "Botón eliminado"
+
+#: hcx/window.py:469
+msgid "Field deleted"
+msgstr "Campo eliminado"
+
+#: hcx/window.py:492
+msgid "Editing the background"
+msgstr "Editando el fondo"
+
+#: hcx/window.py:493
+msgid "Done"
+msgstr "Hecho"
+
+#: hcx/window.py:497
+msgid "This stack is locked against changes"
+msgstr "Esta pila está bloqueada contra cambios"
+
+#: hcx/window.py:498
+msgid "Allow Changes"
+msgstr "Permitir cambios"
+
+#: hcx/window.py:636
 msgid "Card %d of %d"
 msgstr "Tarjeta %d de %d"
 
-#: hcx/window.py:717
-msgid "A script is running. Press Esc to stop it."
-msgstr "Hay un script en ejecución. Pulsa Esc para detenerlo."
+#: hcx/window.py:847
+msgid "A script is running. Press Esc to stop it"
+msgstr "Hay un script en marcha. Pulse Esc para detenerlo"
 
-#: hcx/window.py:1026
-msgid "“%s” was not found."
-msgstr "No se encontró «%s»."
+#: hcx/window.py:1192
+msgid "“%s” was not found"
+msgstr "No se encontró «%s»"
 
-#: hcx/window.py:1060
-msgid "Card copied as image."
-msgstr "Tarjeta copiada como imagen."
+#: hcx/window.py:1226
+msgid "Card copied as image"
+msgstr "Tarjeta copiada como imagen"
 
-#: hcx/window.py:1075
+#: hcx/window.py:1241
 msgid "Saved %s"
 msgstr "%s guardado"
 
-#: hcx/window.py:1096
+#: hcx/window.py:1262
 msgid "Printing needs PyGObject's cairo support (sudo dnf install python3-gobject)."
 msgstr "Para imprimir hace falta el soporte de cairo de PyGObject (sudo dnf install python3-gobject)."
 
-#: hcx/window.py:1131
-msgid "Changes saved. They stay when you open this stack again."
-msgstr "Cambios guardados. Seguirán ahí cuando vuelvas a abrir esta pila."
+#: hcx/window.py:1262
+msgid "Could Not Print the Card"
+msgstr "No se pudo imprimir la tarjeta"
 
-#: hcx/window.py:1154
-msgid "Save changes?"
-msgstr "¿Guardar los cambios?"
+#: hcx/window.py:1292
+msgid "Check that the stack’s folder can be written to."
+msgstr "Compruebe que se pueda escribir en la carpeta de la pila."
 
-#: hcx/window.py:1155
+#: hcx/window.py:1292
+msgid "Could Not Save the Changes"
+msgstr "No se pudieron guardar los cambios"
+
+#: hcx/window.py:1297
+msgid "Changes saved"
+msgstr "Cambios guardados"
+
+#: hcx/window.py:1321
+msgid "Save Changes?"
+msgstr "¿Guardar cambios?"
+
+#: hcx/window.py:1322
 msgid "This stack has changes that were not saved."
 msgstr "Esta pila tiene cambios sin guardar."
 
-#: hcx/window.py:1157
+#: hcx/window.py:1324
 msgid "Discard"
 msgstr "Descartar"
 
-#: hcx/window.py:1218
-msgid "Press Ctrl+S to keep your changes."
-msgstr "Pulsa Ctrl+S para conservar los cambios."
+#: hcx/window.py:1410
+msgid "Press Ctrl+S to keep your changes"
+msgstr "Pulse Ctrl+S para conservar los cambios"
 
-#: hcx/window.py:1264
+#: hcx/window.py:1456
 msgid "Reading file…"
 msgstr "Leyendo el archivo…"
 
-#: hcx/window.py:1287 hcx/window.py:1331
+#: hcx/window.py:1487
+msgid "Details"
+msgstr "Detalles"
+
+#: hcx/window.py:1499
+msgid "Could Not Open the Stack"
+msgstr "No se pudo abrir la pila"
+
+#: hcx/window.py:1531 hcx/window.py:1583
 msgid "No HyperCard stack was found in this file."
 msgstr "No se encontró ninguna pila de HyperCard en este archivo."
 
-#: hcx/window.py:1309
+#: hcx/window.py:1557
 msgid "HFS+ (Mac OS Extended) disk images are not supported yet. Copy the stack out of the image first (for example with hfsplus or a Mac)."
 msgstr "Las imágenes de disco HFS+ (Mac OS Plus) todavía no son compatibles. Copia antes la pila fuera de la imagen (por ejemplo con hfsplus o en un Mac)."
 
-#: hcx/window.py:1315 hcx/window.py:1312
-msgid "Could not open the stack: %s"
-msgstr "No se pudo abrir la pila: %s"
+#: hcx/window.py:1564 hcx/window.py:1560
+msgid "The file may be damaged, or HCX can’t read this kind of file yet."
+msgstr "Puede que el archivo esté dañado, o HCX todavía no lee este tipo de archivo."
 
-#: hcx/window.py:1328
-msgid "No HyperCard stack could be extracted from this archive. Some files in it could not be read (%s)."
-msgstr "No se pudo extraer ninguna pila de HyperCard de este archivo comprimido. Algunos archivos que contiene no se pudieron leer (%s)."
+#: hcx/window.py:1580
+msgid "No HyperCard stack could be extracted from this archive. Some files in it could not be read."
+msgstr "No se pudo extraer ninguna pila de HyperCard de este archivo comprimido. Algunos de sus archivos no se pudieron leer."
 
-#: hcx/window.py:1346
+#: hcx/window.py:1598
 msgid "This disk has Mac fonts (%s) and a Home stack."
 msgstr "Este disco tiene fuentes del Mac (%s) y una pila Home."
 
-#: hcx/window.py:1348
+#: hcx/window.py:1600
 msgid "This disk has Mac fonts (%s)."
 msgstr "Este disco tiene fuentes del Mac (%s)."
 
-#: hcx/window.py:1350
+#: hcx/window.py:1602
 msgid "This disk has a Home stack."
 msgstr "Este disco tiene una pila Home."
 
-#: hcx/window.py:1352
+#: hcx/window.py:1604
 msgid "Use Them"
 msgstr "Usarlas"
 
-#: hcx/window.py:1352
+#: hcx/window.py:1604
 msgid "Use It"
 msgstr "Usarla"
 
-#: hcx/window.py:1359
+#: hcx/window.py:1611
 msgid "Copying the Mac fonts…"
 msgstr "Copiando las fuentes del Mac…"
 
-#: hcx/window.py:1383
-msgid "%d Mac fonts copied to HCX. Stacks now use them."
-msgstr "%d fuentes del Mac copiadas a HCX. Las pilas ya las usan."
+#: hcx/window.py:1635
+msgid "%d Mac fonts copied to HCX for the stacks to use"
+msgstr "%d fuentes de Mac copiadas a HCX para que las usen las pilas"
 
-#: hcx/window.py:1385
-msgid "HCX will use this Home stack for “go home”."
-msgstr "HCX usará esta pila Home para “go home”."
+#: hcx/window.py:1637
+msgid "HCX will use this Home stack for “go home”"
+msgstr "HCX usará esta pila Home para «go home»"
 
-#: hcx/window.py:1387
-msgid "No fonts could be read."
-msgstr "No se pudieron leer las fuentes."
+#: hcx/window.py:1639
+msgid "No fonts could be read"
+msgstr "No se pudo leer ninguna fuente"
 
-#: hcx/window.py:1392
+#: hcx/window.py:1644
 msgid "This disk image contains several stacks."
 msgstr "Esta imagen de disco contiene varias pilas."
 
-#: hcx/window.py:1393
+#: hcx/window.py:1645
 msgid "This archive contains several stacks."
 msgstr "Este archivo comprimido contiene varias pilas."
 
-#: hcx/window.py:1394
+#: hcx/window.py:1646
 msgid "Choose a Stack"
 msgstr "Elige una pila"
 
-#: hcx/window.py:1436
+#: hcx/window.py:1680
 msgid "Importing…"
 msgstr "Importando…"
 
-#: hcx/window.py:1476
-msgid "This stack is already open."
-msgstr "Esta pila ya está abierta."
+#: hcx/window.py:1702
+msgid "%(done)d of %(total)d cards read"
+msgstr "%(done)d de %(total)d tarjetas leídas"
 
-#: hcx/window.py:1556
+#: hcx/window.py:1730
+msgid "This stack is already open"
+msgstr "Esta pila ya está abierta"
+
+#: hcx/window.py:1810
 msgid "Package exported to %s"
 msgstr "Paquete exportado a %s"
+
+#: hcx/window.py:1812
+msgid "Check that the folder can be written to."
+msgstr "Compruebe que se pueda escribir en la carpeta."
+
+#: hcx/window.py:1812
+msgid "Could Not Export the Package"
+msgstr "No se pudo exportar el paquete"
+
+#~ msgid "The new language is used after HCX restarts."
+#~ msgstr "El nuevo idioma se usará cuando HCX se reinicie."
+
+#~ msgid "Menu"
+#~ msgstr "Menú"
+
+#~ msgid "New Field"
+#~ msgstr "Campo nuevo"
+
+#~ msgid "New Button"
+#~ msgstr "Botón nuevo"
+
+#~ msgid "Delete"
+#~ msgstr "Borrar"
+
+#~ msgid "Zoom"
+#~ msgstr "Zoom"
+
+#~ msgid "Find in all cards"
+#~ msgstr "Buscar en todas las tarjetas"
+
+#~ msgid "Click on the card to place the new %s. Esc cancels."
+#~ msgstr "Haga clic en la tarjeta para colocar el nuevo objeto (%s). Esc cancela."
+
+#~ msgid "A script is running. Press Esc to stop it."
+#~ msgstr "Hay un script en ejecución. Pulsa Esc para detenerlo."
+
+#~ msgid "“%s” was not found."
+#~ msgstr "No se encontró «%s»."
+
+#~ msgid "Card copied as image."
+#~ msgstr "Tarjeta copiada como imagen."
+
+#~ msgid "Changes saved. They stay when you open this stack again."
+#~ msgstr "Cambios guardados. Seguirán ahí cuando vuelvas a abrir esta pila."
+
+#~ msgid "Save changes?"
+#~ msgstr "¿Guardar los cambios?"
+
+#~ msgid "Press Ctrl+S to keep your changes."
+#~ msgstr "Pulsa Ctrl+S para conservar los cambios."
+
+#~ msgid "Could not open the stack: %s"
+#~ msgstr "No se pudo abrir la pila: %s"
+
+#~ msgid "No HyperCard stack could be extracted from this archive. Some files in it could not be read (%s)."
+#~ msgstr "No se pudo extraer ninguna pila de HyperCard de este archivo comprimido. Algunos archivos que contiene no se pudieron leer (%s)."
+
+#~ msgid "%d Mac fonts copied to HCX. Stacks now use them."
+#~ msgstr "%d fuentes del Mac copiadas a HCX. Las pilas ya las usan."
+
+#~ msgid "HCX will use this Home stack for “go home”."
+#~ msgstr "HCX usará esta pila Home para “go home”."
+
+#~ msgid "No fonts could be read."
+#~ msgstr "No se pudieron leer las fuentes."
+
+#~ msgid "This stack is already open."
+#~ msgstr "Esta pila ya está abierta."

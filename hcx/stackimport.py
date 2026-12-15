@@ -202,7 +202,7 @@ class StackImporter:
         self.mf = macfile
         self.outdir = outdir
         self.encoding_opt = encoding
-        self.progress = progress or (lambda frac, msg: None)
+        self.progress = progress or (lambda frac, msg, *counts: None)
         self.stack = Stack()
         self.v1 = False
 
@@ -425,7 +425,7 @@ class StackImporter:
             st.cards.append(cd)
             done += 1
             if done % 5 == 0:
-                self.progress(0.05 + 0.9 * done / max(1, total), "card")
+                self.progress(0.05 + 0.9 * done / max(1, total), "card", len(st.cards), len(card_refs))
         if not st.cards:
             raise ImportError_("no cards")
         self.progress(0.97, "xml")
