@@ -1,77 +1,91 @@
 # Roadmap
 
-O que ainda falta no HCX para Linux, em ordem de prioridade. A lista vem da
-comparação do interpretador com a *HyperTalk Reference 2.4* e dos testes com
-pilhas reais. Quer ajudar? Veja [Como ajudar](#como-ajudar) no fim.
+What HCX for Linux still lacks, in order of priority. The list comes from comparing the
+interpreter with the *HyperTalk Reference 2.4*, from the comparison with pgostation's original
+HCX, and from testing real stacks. Want to help? See [How to help](#how-to-help) at the end.
 
-*English: this is the list of what HCX for Linux still lacks, by priority.
-Pull requests and issues are welcome in English too.*
+*Português: esta é a lista do que ainda falta no HCX para Linux. Issues e pull requests em
+português também são bem-vindos.*
 
-## Já funciona (versão 3.2)
+## What already works
 
-- Leitura de pilhas HyperCard 1.x e 2.x, MacBinary, BinHex, AppleDouble e imagens de disco HFS
-- Arquivos StuffIt (.sit e .sit.hqx, do StuffIt 1.5 ao 5) abertos direto, sem descompactar antes
-- Interpretador HyperTalk: cerca de 570 comandos, funções e propriedades da referência 2.4 testados
-- Os XCMDs/XFCNs mais comuns reescritos em Python (lista no README)
-- Interface em português, espanhol e inglês
-- Testado com as coleções HyperCardVol1 e HyperCardVol2 (178 pilhas de jogos, livros, clip-art e utilitários) e com o Pantechnicon (847 pilhas e cerca de 500 handlers): todas abrem
-- Sons comprimidos do Mac (MACE 3:1, MACE 6:1 e IMA 4:1)
-- Cores das pilhas feitas com as Color Tools do HyperCard 2 (XCMD AddColor): botões, campos, retângulos e figuras coloridas aparecem como no Mac
-- Jogos que ficam num laço esperando o clique (`repeat until the mouseClick`) funcionam, e a janela continua respondendo enquanto um script roda. Esc para um script que não termina.
+- HyperCard 1.x and 2.x stacks, MacBinary, BinHex, AppleSingle/AppleDouble and HFS disk images.
+- StuffIt (1.5 to 5), Compact Pro and DiskDoubler archives, self-extracting ones included, and
+  disk images inside archives.
+- A HyperTalk interpreter, with comparisons, `sort`, `find` and dates checked against the real
+  HyperCard 2.2.
+- About 80 externals (XCMDs and XFCNs, about 150 names counting the aliases) rewritten in Python,
+  most of them checked against the original 68000 code (list in the
+  [README](README.md#hypertalk-and-externals)).
+- AddColor colors, QuickDraw pictures (PICT), Mac sounds (MACE and IMA), speech.
+- Mac fonts and the Home stack from a Mac disk of your own, KanjiTalk fonts for Japanese stacks.
+- Interface in English, Brazilian Portuguese, Spanish and Japanese.
+- Tested with the HyperCardVol1 and HyperCardVol2 collections (178 stacks), the Pantechnicon
+  (847 stacks) and the HyperCard section of the University of Michigan Mac archive (869 stacks).
 
-## Próxima versão (3.3): fala, vídeo e fontes
+## Next
 
-- [x] Caixas de diálogo feitas com recursos DLOG/DITL (ShowDialog, DialogDisplay, Dialoger), ShowList, e a janela de arquivos para `answer file`, `ask file`, FileName, NewFileName e StandardFile
-- [x] Arquivos Compact Pro (.cpt) e autoextraíveis (.sea), e os métodos 5 (LZAH) e 8 (MW) do StuffIt. Testado com os 632 arquivos da seção HyperCard do arquivo de Mac da Universidade de Michigan: todos os que têm pilhas abrem (869 pilhas)
-- [x] Arquivos do DiskDoubler (inclusive os .sea) e imagens de disco dentro de arquivos compactados, como os Expanded Books da Voyager
-- [x] Fala: `speak`, `the speech`, `the voices` e os XCMDs de fala (Say, MacinTalkSay, Vocalise, SpeakText…) usando o speech-dispatcher do Linux ou o eSpeak NG
-- [ ] QuickTime: QTPict e os XCMDs de filme
-- [x] Fontes do Mac tiradas de um disco do usuário (System, pasta Fonts): os tamanhos em bitmap viram fontes com os mesmos pixels e larguras, e as TrueType são usadas nos outros tamanhos. A pilha Home do disco passa a ser a do `go home`
-- [ ] Fontes bitmap guardadas dentro da própria pilha (recursos FONT/NFNT)
-- [ ] Spleen 6x12 (licença BSD) como reserva para a Monaco 9 de quem não tem um disco do Mac
-- [ ] Mais XCMDs/XFCNs reescritos, conforme as pilhas que a comunidade testar
+In this order:
 
-## 3.4: pilhas que reagem ao usuário
+- [ ] More externals rewritten natively: GetDocs, GetCreator, dayMonthName, FlashRect,
+      IntersectRect, XDiskSpace, Resources, IconName and SndExists.
+- [ ] HyperCard's sounds and effects: `flash`, `dial`, `drag` and `play` with notes and tempo
+      (`play "harpsichord" tempo 200 "c4 d e"`), using the stack's own `snd ` resources.
+- [ ] xMultiScript.
 
-Hoje a janela só manda `mouseDown` e `mouseUp` para os scripts. Muitas pilhas
-dependem das outras mensagens do sistema.
+## Stacks that react to the user
 
-- [ ] Mandar `mouseEnter`, `mouseWithin`, `mouseLeave` e `mouseStillDown` aos botões e campos
-- [ ] Mandar `keyDown`, `arrowKey`, `returnKey`, `enterKey`, `tabKey`, `functionKey`, `controlKey` e `commandKeyDown` quando o usuário digita, para os scripts poderem interceptar. Hoje as setas trocam de cartão direto, sem passar pelos scripts.
-- [ ] Mandar `openField`, `closeField`, `exitField`, `returnInField` e `enterInField` ao editar um campo
-- [ ] `mouseDoubleClick`
-- [ ] Caixa de mensagens (Message Box) para digitar comandos HyperTalk, como no Mac (Ctrl+M)
-- [ ] Teclado em jogos: XFCNs que leem a tecla apertada enquanto o script roda (`inKey`, `the keysDown`)
-- [ ] `select` (texto, linhas e objetos) e `choose tool` vindos de scripts
-- [ ] `flash`, `drag` e `move` (hoje não fazem nada)
-- [ ] `play` com notas e tempo (`play "harpsichord" tempo 200 "c4 d e"`); hoje toca só o som
+Today the window sends only `mouseDown` and `mouseUp` to scripts. Many stacks depend on the other
+system messages.
 
-## 3.5: arquivos e edição
+- [ ] Send `mouseEnter`, `mouseWithin`, `mouseLeave` and `mouseStillDown` to buttons and fields.
+- [ ] Send `keyDown`, `arrowKey`, `returnKey`, `enterKey`, `tabKey`, `functionKey`, `controlKey`
+      and `commandKeyDown` when the user types, so scripts can catch them. Today the arrow keys
+      change cards directly, without going through the scripts.
+- [ ] Send `openField`, `closeField`, `exitField`, `returnInField` and `enterInField` while a
+      field is edited.
+- [ ] `mouseDoubleClick`.
+- [ ] A Message Box to type HyperTalk commands, as on the Mac.
+- [ ] Keys in games: externals that read the key being pressed while a script runs.
+- [ ] `select` (text, lines and objects) and `choose tool` from scripts.
+- [ ] `move`.
 
-- [ ] Imagens de disco HFS+ (Mac OS Estendido)
-- [ ] Criar e apagar cartões, pelo menu e por script (`doMenu "New Card"`, `delete this card`, `create card`)
-- [ ] Recortar, copiar e colar cartões
-- [ ] `create stack` e `save stack as`
-- [ ] `print field`, `print` de uma expressão e `open report printing` (relatórios com modelo)
-- [ ] Editor de scripts (hoje os scripts só podem ser lidos, no inspetor)
-- [ ] Uma pilha Home mínima, para pilhas que pedem à Home o nome do usuário ou as pastas (`gethomeinfo`, `card field "User Name"`)
+## Files and editing
 
-## Mais para a frente
+- [ ] HFS+ (Mac OS Extended) disk images.
+- [ ] Create and delete cards, from the menu and from scripts (`doMenu "New Card"`,
+      `delete this card`, `create card`).
+- [ ] Cut, copy and paste cards.
+- [ ] `create stack` and `save stack as`.
+- [ ] `print field`, `print` of an expression and report printing (`open report printing`).
+- [ ] A script editor (today scripts can only be read, in the inspector).
+- [ ] A minimal Home stack, for stacks that ask Home for the user name or folders.
+- [ ] Bitmap fonts stored inside the stack itself (FONT and NFNT resources).
+- [ ] QuickTime: QTPict and the movie externals.
 
-- [ ] Ferramentas de pintura (lápis, pincel, formas) e os comandos de script que as usam (`choose brush tool`, `drag`, `the brush`, `the pattern`…)
-- [ ] `export paint` e `import paint`
-- [ ] Depurador: checkpoints, Message Watcher, Variable Watcher
-- [ ] Pacotes para Flatpak e outras distribuições
-- [ ] StuffIt X (.sitx)
+## Later
 
-## Não planejado
+- [ ] Paint tools (pencil, brush, shapes) and the script commands that use them
+      (`choose brush tool`, `drag`, `the brush`, `the pattern`...).
+- [ ] `export paint` and `import paint`.
+- [ ] Debugger: checkpoints, Message Watcher, Variable Watcher.
+- [ ] Flatpak and other packages.
+- [ ] StuffIt X (`.sitx`).
 
-- AppleEvents e AppleScript (`request … from program`, `reply`, `send … to program`, `do … as AppleScript`): não existem no Linux. Os comandos são aceitos e não fazem nada.
-- XCMDs que dependem do hardware do Mac antigo (`dial` pelo modem, por exemplo)
+## Not planned
 
-## Como ajudar
+- AppleEvents and AppleScript (`request ... from program`, `reply`, `send ... to program`,
+  `do ... as AppleScript`): they don't exist on Linux. The commands are accepted and do nothing.
+- Externals that depend on old Mac hardware (dialing through the modem, for example).
 
-- **Testar pilhas:** abra suas pilhas e conte o que não funcionou numa issue, com o nome da pilha e, se puder, um link para ela.
-- **Ver o que falta numa pilha:** rode `HCX_DEBUG=1 ./HCX-x86_64.AppImage pilha.img` no terminal. Cada comando, XCMD ou função que o HCX ainda não conhece aparece como `hcx: unhandled: …` e erros de script como `hcx: script error: …`. Cole essas linhas na issue.
-- **Traduzir:** veja [TRANSLATING.md](TRANSLATING.md).
-- **Programar:** escolha um item desta lista e mande um pull request. O interpretador fica em `hcx/hypertalk.py`, a ligação com a janela em `hcx/hthost.py` e os XCMDs em `hcx/xcmds.py`.
+## How to help
+
+- **Test stacks:** open your stacks and tell what didn't work in an issue, with the name of the
+  stack and, if you can, a link to it.
+- **See what a stack is missing:** run `HCX_DEBUG=1 ./HCX-x86_64.AppImage stack.img` in a
+  terminal. Each command, external or function that HCX doesn't know yet appears as
+  `hcx: unhandled: ...`, and script errors as `hcx: script error: ...`. Paste those lines into
+  the issue.
+- **Translate:** see [TRANSLATING.md](TRANSLATING.md).
+- **Program:** pick an item from this list and send a pull request. See
+  [CONTRIBUTING.md](CONTRIBUTING.md).

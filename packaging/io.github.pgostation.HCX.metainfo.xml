@@ -5,29 +5,58 @@
   <summary>HyperCard stack reader</summary>
   <summary xml:lang="pt_BR">Leitor de pilhas HyperCard</summary>
   <summary xml:lang="es">Lector de pilas de HyperCard</summary>
+  <summary xml:lang="ja">HyperCardスタックリーダー</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <description>
-    <p>HCX opens classic Macintosh HyperCard stacks (also inside MacBinary, BinHex, AppleDouble files and HFS disk images) and lets you browse their cards, buttons and fields. Linux port of pgostation's HCX.</p>
+    <p>HCX opens classic Macintosh HyperCard stacks (also inside MacBinary, BinHex, AppleDouble files and HFS disk images) and lets you browse their cards, buttons and fields. Linux port of pgostation's HCX, made by Claude (Anthropic).</p>
+    <p>It runs the stacks' HyperTalk scripts, shows their colors, pictures and sounds, and rewrites the most used externals (XCMDs and XFCNs) natively. The interface is in English, Brazilian Portuguese, Spanish and Japanese.</p>
   </description>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/clue-deluxe.png</image>
+      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/en/main.png</image>
       <caption>A color game stack</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/periodic-table.png</image>
+      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/stacks/periodic-table.png</image>
       <caption>An educational stack colored with AddColor</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/find.png</image>
-      <caption>A stack's own palette and search results</caption>
+      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/en/find.png</image>
+      <caption>Finding text in a stack</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/inspector.png</image>
-      <caption>The object inspector with a card script</caption>
+      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/en/inspector.png</image>
+      <caption>The object inspector</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/stacks/hypograph.png</image>
+      <caption>A stack that draws graphs</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/goliv04053/hcx-linux/main/docs/screenshots/en/choose-stack.png</image>
+      <caption>Choosing a stack inside a disk image</caption>
     </screenshot>
   </screenshots>
+  <developer id="io.github.pgostation">
+    <name>pgostation</name>
+  </developer>
+  <url type="homepage">https://github.com/goliv04053/hcx-linux</url>
+  <url type="bugtracker">https://github.com/goliv04053/hcx-linux/issues</url>
+  <url type="vcs-browser">https://github.com/goliv04053/hcx-linux</url>
+  <url type="translate">https://github.com/goliv04053/hcx-linux/blob/main/TRANSLATING.md</url>
+  <url type="contribute">https://github.com/goliv04053/hcx-linux/blob/main/CONTRIBUTING.md</url>
+  <branding>
+    <color type="primary" scheme_preference="light">#c4c4c4</color>
+    <color type="primary" scheme_preference="dark">#3a3a3a</color>
+  </branding>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <recommends>
+    <display_length compare="ge">768</display_length>
+  </recommends>
   <launchable type="desktop-id">io.github.pgostation.HCX.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
