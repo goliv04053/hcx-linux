@@ -18,7 +18,8 @@ Current version: **3.4.1** (what changed in each version: [CHANGELOG.md](CHANGEL
 
 ## Install (AppImage)
 
-1. Get `HCX-x86_64.AppImage`.
+1. Get `HCX-x86_64.AppImage` from the
+   [releases page](https://github.com/goliv04053/hcx-linux/releases/latest).
 2. Make it executable and open it:
 
    ```sh
@@ -29,6 +30,10 @@ Current version: **3.4.1** (what changed in each version: [CHANGELOG.md](CHANGEL
 
    You can also double-click it in Files (Nautilus) after ticking "Executable as Program" in its
    Properties.
+
+To have HCX in the app grid, with its icon and with updates, open the AppImage with
+[Gear Lever](https://flathub.org/apps/it.mijorus.gearlever) and add it to the app menu. Gear Lever
+finds new versions on its own, from the releases page.
 
 The AppImage is only about 1 MB because it uses the Python 3, GTK 4 and Libadwaita (1.5 or newer)
 that come with the system. Fedora Workstation (GNOME 40 or newer) already has them. If something

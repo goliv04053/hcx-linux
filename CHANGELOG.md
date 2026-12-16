@@ -29,6 +29,9 @@ HyperCard 2.2 running on System 7.5.3 in an emulator.
 - Undo (and Ctrl+Z) after deleting a button or field.
 - Banners at the top of the card for background editing and for stacks that can't be modified.
 - Ctrl+mouse wheel changes the zoom.
+- The AppImage can be updated by AppImage managers such as Gear Lever: it says where new versions
+  are published, and each release also has an `HCX-x86_64.AppImage.zsync` file. Managers also
+  show its version and a 256 px icon.
 
 ### Changed
 - Text comparisons (`=`, `<`, `>`, `contains`, `is in`, `offset`), `sort` and `find` behave as

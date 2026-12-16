@@ -9,7 +9,7 @@ still missing, see [ROADMAP.md](ROADMAP.md).
 On Fedora:
 
 ```sh
-sudo dnf install python3-gobject gtk4 libadwaita squashfs-tools appstream desktop-file-utils
+sudo dnf install python3-gobject gtk4 libadwaita squashfs-tools zsync appstream desktop-file-utils
 git clone https://github.com/goliv04053/hcx-linux
 cd hcx-linux
 python3 -m hcx                  # or: python3 -m hcx path/to/stack
@@ -96,7 +96,20 @@ Don't add stacks, Mac software or Apple documents to the repository.
 ```
 
 The result is `HCX-x86_64.AppImage`, about 1 MB, which uses the system's Python, GTK and
-Libadwaita.
+Libadwaita, and `HCX-x86_64.AppImage.zsync`, used for updates.
+
+The AppImage carries what AppImage managers such as [Gear Lever](https://github.com/mijorus/gearlever)
+need: the `.desktop` file with the app ID and `X-AppImage-Version`, the icon (`.DirIcon` and the
+SVG), the metainfo in `usr/share/metainfo`, and the update information in the runtime's
+`.upd_info` section:
+
+```
+gh-releases-zsync|goliv04053|hcx-linux|latest|HCX-*x86_64.AppImage.zsync
+```
+
+That tells Gear Lever to look for the `.zsync` file in the latest GitHub release of this
+repository. `python3 tools/update_info.py HCX-x86_64.AppImage` shows what an AppImage carries. A
+fork sets `UPDATE_INFORMATION` to its own repository when building, or to `""` to leave it out.
 
 ## Releasing a version
 
@@ -108,7 +121,10 @@ Libadwaita.
 4. Check the metadata:
    `appstreamcli validate --no-net packaging/io.github.pgostation.HCX.metainfo.xml` and
    `desktop-file-validate packaging/io.github.pgostation.HCX.desktop`.
-5. Build the AppImage and publish it in a GitHub release with the tag `vX.Y.Z`.
+5. Build the AppImage.
+6. Create a GitHub release with the tag `vX.Y.Z` (a normal release, not a pre-release) and attach
+   both `HCX-x86_64.AppImage` and `HCX-x86_64.AppImage.zsync`, without renaming them: the
+   `.zsync` file points to the AppImage by that name.
 
 ## Sending changes
 
